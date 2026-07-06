@@ -3,16 +3,19 @@ import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   groupCards,
+  matchesFilter,
+  parseFilter,
   sortCards,
   type GroupDimension,
   type SortKey,
   type ViewMode
 } from '@cube/shared';
-import { addCardByName, getCube, listCubeCards, removeCubeCard } from '../api';
+import { addCardByName, getCube, listCubeCards, listTags, removeCubeCard } from '../api';
 import { CardColumns } from '../components/CardColumns';
 import { CardDetail } from '../components/CardDetail';
 import { CardGrid } from '../components/CardGrid';
 import { CardTable } from '../components/CardTable';
+import { FilterBar } from '../components/FilterBar';
 import { QuickAdd } from '../components/QuickAdd';
 import { useViewSettings } from '../hooks/useViewSettings';
 
@@ -30,9 +33,14 @@ export function CubePage() {
   const cardsKey = ['cube-cards', cubeId];
   const { settings, update } = useViewSettings(cubeId);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [filterText, setFilterText] = useState('');
 
   const { data: cube } = useQuery({ queryKey: ['cube', cubeId], queryFn: () => getCube(cubeId) });
   const { data: cards } = useQuery({ queryKey: cardsKey, queryFn: () => listCubeCards(cubeId) });
+  const { data: cubeTags } = useQuery({
+    queryKey: ['tags', cubeId],
+    queryFn: () => listTags(cubeId)
+  });
 
   const add = useMutation({
     mutationFn: (name: string) => addCardByName(cubeId, name),
@@ -46,9 +54,17 @@ export function CubePage() {
     }
   });
 
+  const filtered = useMemo(() => {
+    const clauses = parseFilter(filterText);
+    if (!clauses.length) return cards ?? [];
+    return (cards ?? []).filter((r) =>
+      matchesFilter(r.card, r.tags.map((t) => t.name), clauses)
+    );
+  }, [cards, filterText]);
+
   const groups = useMemo(
-    () => groupCards(sortCards(cards ?? [], settings.sort), settings.group),
-    [cards, settings.sort, settings.group]
+    () => groupCards(sortCards(filtered, settings.sort), settings.group),
+    [filtered, settings.sort, settings.group]
   );
   const selected = cards?.find((r) => r.id === selectedId) ?? null;
 
@@ -57,7 +73,11 @@ export function CubePage() {
       <div className="mb-4 flex items-baseline justify-between">
         <h1 className="text-2xl font-bold">{cube?.name ?? '...'}</h1>
         <div className="flex items-baseline gap-4">
-          <span className="text-sm text-gray-600">{cards?.length ?? 0} cards</span>
+          <span className="text-sm text-gray-600">
+            {filterText.trim()
+              ? `${filtered.length} / ${cards?.length ?? 0} cards`
+              : `${cards?.length ?? 0} cards`}
+          </span>
           <Link to="/" className="text-sm text-blue-700 underline">
             All cubes
           </Link>
@@ -109,6 +129,7 @@ export function CubePage() {
           </select>
         </label>
       </div>
+      <FilterBar query={filterText} onChange={setFilterText} tags={cubeTags ?? []} />
       {settings.view === 'grid' ? (
         <CardGrid groups={groups} onSelect={(row) => setSelectedId(row.id)} />
       ) : settings.view === 'columns' ? (
