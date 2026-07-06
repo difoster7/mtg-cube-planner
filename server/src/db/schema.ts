@@ -1,5 +1,12 @@
 import { sql } from 'drizzle-orm';
-import { integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import {
+  integer,
+  primaryKey,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex
+} from 'drizzle-orm/sqlite-core';
 
 export const cards = sqliteTable('cards', {
   scryfallId: text('scryfall_id').primaryKey(),
@@ -41,3 +48,29 @@ export const cubeCards = sqliteTable('cube_cards', {
     .notNull()
     .default(sql`(datetime('now'))`)
 });
+
+export const tags = sqliteTable(
+  'tags',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    cubeId: integer('cube_id')
+      .notNull()
+      .references(() => cubes.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    color: text('color').notNull().default('#3b82f6')
+  },
+  (t) => [uniqueIndex('tags_cube_name_idx').on(t.cubeId, t.name)]
+);
+
+export const cardTags = sqliteTable(
+  'card_tags',
+  {
+    cubeCardId: integer('cube_card_id')
+      .notNull()
+      .references(() => cubeCards.id, { onDelete: 'cascade' }),
+    tagId: integer('tag_id')
+      .notNull()
+      .references(() => tags.id, { onDelete: 'cascade' })
+  },
+  (t) => [primaryKey({ columns: [t.cubeCardId, t.tagId] })]
+);

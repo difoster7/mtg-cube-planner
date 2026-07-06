@@ -23,11 +23,19 @@ export interface Cube {
   createdAt: string;
 }
 
+export interface Tag {
+  id: number;
+  cubeId: number;
+  name: string;
+  color: string;
+}
+
 export interface CubeCard {
   id: number;
   cubeId: number;
   board: Board;
   notes: string;
   addedAt: string;
+  tags: Tag[];
   card: CardData;
 }
