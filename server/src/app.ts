@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { serveStatic } from '@hono/node-server/serve-static';
 import type { Db } from './db/index';
 import { cubeCardsRoutes } from './routes/cubeCards';
 import { cubesRoutes } from './routes/cubes';
@@ -16,5 +17,7 @@ export function createApp(db: Db, deps: AppDeps = {}) {
   app.route('/api/cubes', cubesRoutes(db));
   app.route('/api/cubes', cubeCardsRoutes(db, deps.fetchCard));
   app.route('/api/scryfall', scryfallRoutes(deps.autocomplete));
+  app.use('*', serveStatic({ root: '../client/dist' }));
+  app.get('*', serveStatic({ path: '../client/dist/index.html' }));
   return app;
 }
