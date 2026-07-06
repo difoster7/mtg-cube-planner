@@ -17,6 +17,7 @@ export function createApp(db: Db, deps: AppDeps = {}) {
   app.route('/api/cubes', cubesRoutes(db));
   app.route('/api/cubes', cubeCardsRoutes(db, deps.fetchCard));
   app.route('/api/scryfall', scryfallRoutes(deps.autocomplete));
+  app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
   app.use('*', serveStatic({ root: '../client/dist' }));
   app.get('*', serveStatic({ path: '../client/dist/index.html' }));
   return app;
