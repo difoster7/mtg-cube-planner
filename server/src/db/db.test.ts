@@ -1,6 +1,7 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb } from './index';
-import { cubeCards, cubes } from './schema';
+import { cardTags, cards, cubeCards, cubes, tags } from './schema';
 
 describe('createDb', () => {
   it('creates a working in-memory database', () => {
@@ -16,5 +17,25 @@ describe('createDb', () => {
     expect(() =>
       db.insert(cubeCards).values({ cubeId: 999, scryfallId: 'nope' }).run()
     ).toThrow();
+  });
+});
+
+describe('tags schema', () => {
+  it('enforces unique tag names per cube', () => {
+    const db = createDb(':memory:');
+    const cube = db.insert(cubes).values({ name: 'C' }).returning().get();
+    db.insert(tags).values({ cubeId: cube.id, name: 'removal' }).run();
+    expect(() => db.insert(tags).values({ cubeId: cube.id, name: 'removal' }).run()).toThrow();
+  });
+
+  it('cascades card_tags when a cube card is deleted', () => {
+    const db = createDb(':memory:');
+    const cube = db.insert(cubes).values({ name: 'C' }).returning().get();
+    db.insert(cards).values({ scryfallId: 's1', name: 'Bolt', json: '{}' }).run();
+    const cc = db.insert(cubeCards).values({ cubeId: cube.id, scryfallId: 's1' }).returning().get();
+    const tag = db.insert(tags).values({ cubeId: cube.id, name: 'burn' }).returning().get();
+    db.insert(cardTags).values({ cubeCardId: cc.id, tagId: tag.id }).run();
+    db.delete(cubeCards).where(eq(cubeCards.id, cc.id)).run();
+    expect(db.select().from(cardTags).all()).toHaveLength(0);
   });
 });
