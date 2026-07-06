@@ -2,6 +2,8 @@ export * from './bots';
 export * from './card';
 export * from './changelog';
 export * from './colors';
+export * from './deck';
+export * from './deckExport';
 export * from './draft';
 export * from './export';
 export * from './filter';
