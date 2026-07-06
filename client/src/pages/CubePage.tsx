@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
+  exportCubeCobraCsv,
+  exportPlainText,
   groupCards,
   matchesFilter,
   parseFilter,
@@ -24,6 +26,15 @@ const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'grid', label: 'Grid' },
   { id: 'columns', label: 'Columns' }
 ];
+function download(filename: string, content: string, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const SORTS: SortKey[] = ['name', 'mv', 'color', 'type', 'rarity', 'set'];
 const GROUPS: GroupDimension[] = ['none', 'color', 'type', 'mv', 'tag', 'rarity', 'set'];
 
@@ -78,6 +89,26 @@ export function CubePage() {
               ? `${filtered.length} / ${cards?.length ?? 0} cards`
               : `${cards?.length ?? 0} cards`}
           </span>
+          <button
+            type="button"
+            onClick={() => download(`${cube?.name ?? 'cube'}.txt`, exportPlainText(cards ?? []), 'text/plain')}
+            className="text-sm text-blue-700 underline"
+          >
+            Export .txt
+          </button>
+          <button
+            type="button"
+            onClick={() => download(`${cube?.name ?? 'cube'}.csv`, exportCubeCobraCsv(cards ?? []), 'text/csv')}
+            className="text-sm text-blue-700 underline"
+          >
+            Export .csv
+          </button>
+          <Link to={`/cubes/${cubeId}/import`} className="text-sm text-blue-700 underline">
+            Import
+          </Link>
+          <Link to={`/cubes/${cubeId}/history`} className="text-sm text-blue-700 underline">
+            History
+          </Link>
           <Link to="/" className="text-sm text-blue-700 underline">
             All cubes
           </Link>

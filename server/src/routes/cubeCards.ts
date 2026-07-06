@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import type { Board, CubeCard, Tag } from '@cube/shared';
 import { resolveCard, toCardData } from '../cards';
+import { logEvent } from '../changelog';
 import type { Db } from '../db/index';
 import { cards, cubeCards, cubes } from '../db/schema';
 import { fetchCardByName } from '../scryfall/client';
@@ -52,18 +53,40 @@ export function cubeCardsRoutes(db: Db, fetcher: typeof fetchCardByName = fetchC
       .values({ cubeId, scryfallId: card.scryfallId })
       .returning()
       .get();
+    logEvent(db, cubeId, {
+      kind: 'add',
+      scryfallId: card.scryfallId,
+      name: card.name,
+      board: 'main'
+    });
     return c.json(toCubeCard({ cube_cards: row, cards: card }), 201);
   });
 
   app.patch('/:cubeId/cards/:cardRowId', async (c) => {
     const cardRowId = Number(c.req.param('cardRowId'));
+    const existing = db
+      .select()
+      .from(cubeCards)
+      .innerJoin(cards, eq(cubeCards.scryfallId, cards.scryfallId))
+      .where(eq(cubeCards.id, cardRowId))
+      .get();
+    if (!existing) return c.json({ error: 'card not found' }, 404);
     const body = await c.req.json<{ notes?: string; board?: Board }>();
     const updates: { notes?: string; board?: string } = {};
     if (body.notes !== undefined) updates.notes = body.notes;
     if (body.board === 'main' || body.board === 'maybe') updates.board = body.board;
     if (!Object.keys(updates).length) return c.json({ error: 'nothing to update' }, 400);
-    const result = db.update(cubeCards).set(updates).where(eq(cubeCards.id, cardRowId)).run();
-    if (result.changes === 0) return c.json({ error: 'card not found' }, 404);
+    db.update(cubeCards).set(updates).where(eq(cubeCards.id, cardRowId)).run();
+    const oldBoard = existing.cube_cards.board as Board;
+    if (updates.board && updates.board !== oldBoard) {
+      logEvent(db, existing.cube_cards.cubeId, {
+        kind: 'move',
+        scryfallId: existing.cards.scryfallId,
+        name: existing.cards.name,
+        from: oldBoard,
+        to: updates.board as Board
+      });
+    }
     const row = db
       .select()
       .from(cubeCards)
@@ -74,11 +97,22 @@ export function cubeCardsRoutes(db: Db, fetcher: typeof fetchCardByName = fetchC
   });
 
   app.delete('/:cubeId/cards/:cardRowId', (c) => {
-    const result = db
-      .delete(cubeCards)
-      .where(eq(cubeCards.id, Number(c.req.param('cardRowId'))))
-      .run();
-    return result.changes > 0 ? c.body(null, 204) : c.json({ error: 'card not found' }, 404);
+    const cardRowId = Number(c.req.param('cardRowId'));
+    const existing = db
+      .select()
+      .from(cubeCards)
+      .innerJoin(cards, eq(cubeCards.scryfallId, cards.scryfallId))
+      .where(eq(cubeCards.id, cardRowId))
+      .get();
+    if (!existing) return c.json({ error: 'card not found' }, 404);
+    db.delete(cubeCards).where(eq(cubeCards.id, cardRowId)).run();
+    logEvent(db, existing.cube_cards.cubeId, {
+      kind: 'cut',
+      scryfallId: existing.cards.scryfallId,
+      name: existing.cards.name,
+      board: existing.cube_cards.board as Board
+    });
+    return c.body(null, 204);
   });
 
   return app;

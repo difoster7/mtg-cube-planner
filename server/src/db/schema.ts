@@ -49,6 +49,18 @@ export const cubeCards = sqliteTable('cube_cards', {
     .default(sql`(datetime('now'))`)
 });
 
+export const changelog = sqliteTable('changelog', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  cubeId: integer('cube_id')
+    .notNull()
+    .references(() => cubes.id, { onDelete: 'cascade' }),
+  type: text('type').notNull(),
+  payload: text('payload').notNull(),
+  createdAt: text('created_at')
+    .notNull()
+    .default(sql`(datetime('now'))`)
+});
+
 export const tags = sqliteTable(
   'tags',
   {
