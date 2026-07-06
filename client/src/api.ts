@@ -1,4 +1,4 @@
-import type { Board, Cube, CubeCard, Tag } from '@cube/shared';
+import type { Board, CardData, ChangelogEntry, Cube, CubeCard, Tag } from '@cube/shared';
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -39,4 +39,28 @@ export const updateCubeCard = (
   req<CubeCard>(`/api/cubes/${cubeId}/cards/${rowId}`, {
     method: 'PATCH',
     body: JSON.stringify(patch)
+  });
+export const resolveCards = (names: string[]) =>
+  req<{ resolved: Record<string, CardData>; unresolved: string[] }>('/api/cards/resolve', {
+    method: 'POST',
+    body: JSON.stringify({ names })
+  });
+export const importCards = (
+  cubeId: number,
+  payload: {
+    entries: { scryfallId: string; count: number; maybeboard: boolean; tags: string[] }[];
+    tags: string[];
+  }
+) => req<{ added: number }>(`/api/cubes/${cubeId}/import`, { method: 'POST', body: JSON.stringify(payload) });
+export const listChangelog = (cubeId: number) =>
+  req<ChangelogEntry[]>(`/api/cubes/${cubeId}/changelog`);
+export const createVersion = (cubeId: number, name: string) =>
+  req<ChangelogEntry>(`/api/cubes/${cubeId}/versions`, {
+    method: 'POST',
+    body: JSON.stringify({ name })
+  });
+export const revertTo = (cubeId: number, eventId: number) =>
+  req<{ added: number; cut: number }>(`/api/cubes/${cubeId}/revert`, {
+    method: 'POST',
+    body: JSON.stringify({ eventId })
   });
