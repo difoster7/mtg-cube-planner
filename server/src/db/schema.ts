@@ -74,6 +74,32 @@ export const tags = sqliteTable(
   (t) => [uniqueIndex('tags_cube_name_idx').on(t.cubeId, t.name)]
 );
 
+export const drafts = sqliteTable('drafts', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  cubeId: integer('cube_id')
+    .notNull()
+    .references(() => cubes.id, { onDelete: 'cascade' }),
+  status: text('status').notNull().default('active'),
+  state: text('state').notNull(),
+  createdAt: text('created_at')
+    .notNull()
+    .default(sql`(datetime('now'))`)
+});
+
+export const decks = sqliteTable('decks', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  draftId: integer('draft_id')
+    .notNull()
+    .references(() => drafts.id, { onDelete: 'cascade' }),
+  name: text('name').notNull().default('Draft deck'),
+  main: text('main').notNull().default('[]'),
+  side: text('side').notNull().default('[]'),
+  lands: text('lands').notNull().default('{"W":0,"U":0,"B":0,"R":0,"G":0}'),
+  createdAt: text('created_at')
+    .notNull()
+    .default(sql`(datetime('now'))`)
+});
+
 export const cardTags = sqliteTable(
   'card_tags',
   {

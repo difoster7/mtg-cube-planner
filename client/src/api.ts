@@ -1,4 +1,15 @@
-import type { Board, CardData, ChangelogEntry, Cube, CubeCard, Tag } from '@cube/shared';
+import type {
+  Board,
+  CardData,
+  ChangelogEntry,
+  Cube,
+  CubeCard,
+  Deck,
+  DeckLands,
+  DraftRecord,
+  DraftState,
+  Tag
+} from '@cube/shared';
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -64,3 +75,19 @@ export const revertTo = (cubeId: number, eventId: number) =>
     method: 'POST',
     body: JSON.stringify({ eventId })
   });
+export const saveDraft = (cubeId: number, state: DraftState) =>
+  req<DraftRecord>(`/api/cubes/${cubeId}/drafts`, { method: 'POST', body: JSON.stringify({ state }) });
+export const listDrafts = (cubeId: number) => req<DraftRecord[]>(`/api/cubes/${cubeId}/drafts`);
+export const getDraft = (draftId: number) => req<DraftRecord>(`/api/drafts/${draftId}`);
+export const updateDraft = (draftId: number, state: DraftState) =>
+  req<DraftRecord>(`/api/drafts/${draftId}`, { method: 'PATCH', body: JSON.stringify({ state }) });
+export const createDeck = (
+  draftId: number,
+  payload: { name?: string; main?: string[]; side?: string[]; lands?: DeckLands }
+) => req<Deck>(`/api/drafts/${draftId}/decks`, { method: 'POST', body: JSON.stringify(payload) });
+export const listDecks = (draftId: number) => req<Deck[]>(`/api/drafts/${draftId}/decks`);
+export const getDeck = (deckId: number) => req<Deck>(`/api/decks/${deckId}`);
+export const updateDeck = (
+  deckId: number,
+  patch: { name?: string; main?: string[]; side?: string[]; lands?: DeckLands }
+) => req<Deck>(`/api/decks/${deckId}`, { method: 'PATCH', body: JSON.stringify(patch) });

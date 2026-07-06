@@ -1,6 +1,9 @@
 import { Route, Routes } from 'react-router-dom';
 import { CubeListPage } from './pages/CubeListPage';
 import { CubePage } from './pages/CubePage';
+import { DeckPage } from './pages/DeckPage';
+import { DraftPage } from './pages/DraftPage';
+import { DraftSetupPage } from './pages/DraftSetupPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ImportPage } from './pages/ImportPage';
 
@@ -12,6 +15,9 @@ export default function App() {
         <Route path="/cubes/:id" element={<CubePage />} />
         <Route path="/cubes/:id/import" element={<ImportPage />} />
         <Route path="/cubes/:id/history" element={<HistoryPage />} />
+        <Route path="/cubes/:id/draft" element={<DraftSetupPage />} />
+        <Route path="/drafts/:id" element={<DraftPage />} />
+        <Route path="/decks/:id" element={<DeckPage />} />
       </Routes>
     </div>
   );

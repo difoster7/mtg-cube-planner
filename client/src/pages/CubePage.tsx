@@ -19,6 +19,7 @@ import { CardGrid } from '../components/CardGrid';
 import { CardTable } from '../components/CardTable';
 import { FilterBar } from '../components/FilterBar';
 import { QuickAdd } from '../components/QuickAdd';
+import { download } from '../download';
 import { useViewSettings } from '../hooks/useViewSettings';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
@@ -26,15 +27,6 @@ const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'grid', label: 'Grid' },
   { id: 'columns', label: 'Columns' }
 ];
-function download(filename: string, content: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
-
 const SORTS: SortKey[] = ['name', 'mv', 'color', 'type', 'rarity', 'set'];
 const GROUPS: GroupDimension[] = ['none', 'color', 'type', 'mv', 'tag', 'rarity', 'set'];
 
@@ -103,6 +95,9 @@ export function CubePage() {
           >
             Export .csv
           </button>
+          <Link to={`/cubes/${cubeId}/draft`} className="text-sm text-blue-700 underline">
+            Draft
+          </Link>
           <Link to={`/cubes/${cubeId}/import`} className="text-sm text-blue-700 underline">
             Import
           </Link>
