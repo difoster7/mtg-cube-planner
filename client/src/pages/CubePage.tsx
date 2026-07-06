@@ -1,13 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import {
+  groupCards,
+  sortCards,
+  type GroupDimension,
+  type SortKey,
+  type ViewMode
+} from '@cube/shared';
 import { addCardByName, getCube, listCubeCards, removeCubeCard } from '../api';
+import { CardDetail } from '../components/CardDetail';
+import { CardGrid } from '../components/CardGrid';
 import { CardTable } from '../components/CardTable';
 import { QuickAdd } from '../components/QuickAdd';
+import { useViewSettings } from '../hooks/useViewSettings';
+
+const VIEWS: { id: ViewMode; label: string }[] = [
+  { id: 'table', label: 'Table' },
+  { id: 'grid', label: 'Grid' }
+];
+const SORTS: SortKey[] = ['name', 'mv', 'color', 'type', 'rarity', 'set'];
+const GROUPS: GroupDimension[] = ['none', 'color', 'type', 'mv', 'tag', 'rarity', 'set'];
 
 export function CubePage() {
   const cubeId = Number(useParams().id);
   const queryClient = useQueryClient();
   const cardsKey = ['cube-cards', cubeId];
+  const { settings, update } = useViewSettings(cubeId);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
 
   const { data: cube } = useQuery({ queryKey: ['cube', cubeId], queryFn: () => getCube(cubeId) });
   const { data: cards } = useQuery({ queryKey: cardsKey, queryFn: () => listCubeCards(cubeId) });
@@ -18,11 +38,20 @@ export function CubePage() {
   });
   const remove = useMutation({
     mutationFn: (rowId: number) => removeCubeCard(cubeId, rowId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: cardsKey })
+    onSuccess: (_data, rowId) => {
+      if (rowId === selectedId) setSelectedId(null);
+      queryClient.invalidateQueries({ queryKey: cardsKey });
+    }
   });
 
+  const groups = useMemo(
+    () => groupCards(sortCards(cards ?? [], settings.sort), settings.group),
+    [cards, settings.sort, settings.group]
+  );
+  const selected = cards?.find((r) => r.id === selectedId) ?? null;
+
   return (
-    <div>
+    <div className={selected ? 'pr-80' : ''}>
       <div className="mb-4 flex items-baseline justify-between">
         <h1 className="text-2xl font-bold">{cube?.name ?? '...'}</h1>
         <div className="flex items-baseline gap-4">
@@ -36,7 +65,60 @@ export function CubePage() {
         <QuickAdd onAdd={(name) => add.mutateAsync(name)} />
         {add.isError && <p className="mt-1 text-sm text-red-600">{add.error.message}</p>}
       </div>
-      <CardTable rows={cards ?? []} onRemove={(id) => remove.mutate(id)} />
+      <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+        <div className="flex rounded border">
+          {VIEWS.map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => update({ view: v.id })}
+              className={`px-3 py-1 ${settings.view === v.id ? 'bg-blue-600 text-white' : ''}`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-1">
+          Sort
+          <select
+            value={settings.sort}
+            onChange={(e) => update({ sort: e.target.value as SortKey })}
+            className="rounded border px-1 py-0.5"
+          >
+            {SORTS.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1">
+          Group
+          <select
+            value={settings.group}
+            onChange={(e) => update({ group: e.target.value as GroupDimension })}
+            className="rounded border px-1 py-0.5"
+          >
+            {GROUPS.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {settings.view === 'grid' ? (
+        <CardGrid groups={groups} onSelect={(row) => setSelectedId(row.id)} />
+      ) : (
+        <CardTable
+          groups={groups}
+          onSelect={(row) => setSelectedId(row.id)}
+          onRemove={(id) => remove.mutate(id)}
+        />
+      )}
+      {selected && (
+        <CardDetail key={selected.id} row={selected} onClose={() => setSelectedId(null)} />
+      )}
     </div>
   );
 }
