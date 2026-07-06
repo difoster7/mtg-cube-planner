@@ -4,6 +4,7 @@ import type { Db } from './db/index';
 import { cubeCardsRoutes } from './routes/cubeCards';
 import { cubesRoutes } from './routes/cubes';
 import { scryfallRoutes } from './routes/scryfall';
+import { tagsRoutes } from './routes/tags';
 import { autocompleteNames, fetchCardByName } from './scryfall/client';
 
 export interface AppDeps {
@@ -16,6 +17,7 @@ export function createApp(db: Db, deps: AppDeps = {}) {
   app.get('/api/health', (c) => c.json({ ok: true }));
   app.route('/api/cubes', cubesRoutes(db));
   app.route('/api/cubes', cubeCardsRoutes(db, deps.fetchCard));
+  app.route('/api/cubes', tagsRoutes(db));
   app.route('/api/scryfall', scryfallRoutes(deps.autocomplete));
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
   app.use('*', serveStatic({ root: '../client/dist' }));

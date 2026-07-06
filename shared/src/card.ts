@@ -36,5 +36,6 @@ export interface CubeCard {
   board: Board;
   notes: string;
   addedAt: string;
+  tags: Tag[];
   card: CardData;
 }
