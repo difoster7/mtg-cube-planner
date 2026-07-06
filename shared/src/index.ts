@@ -1,3 +1,4 @@
+export * from './bots';
 export * from './card';
 export * from './changelog';
 export * from './colors';
