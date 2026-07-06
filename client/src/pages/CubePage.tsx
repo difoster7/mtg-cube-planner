@@ -9,6 +9,7 @@ import {
   type ViewMode
 } from '@cube/shared';
 import { addCardByName, getCube, listCubeCards, removeCubeCard } from '../api';
+import { CardColumns } from '../components/CardColumns';
 import { CardDetail } from '../components/CardDetail';
 import { CardGrid } from '../components/CardGrid';
 import { CardTable } from '../components/CardTable';
@@ -17,7 +18,8 @@ import { useViewSettings } from '../hooks/useViewSettings';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'table', label: 'Table' },
-  { id: 'grid', label: 'Grid' }
+  { id: 'grid', label: 'Grid' },
+  { id: 'columns', label: 'Columns' }
 ];
 const SORTS: SortKey[] = ['name', 'mv', 'color', 'type', 'rarity', 'set'];
 const GROUPS: GroupDimension[] = ['none', 'color', 'type', 'mv', 'tag', 'rarity', 'set'];
@@ -109,6 +111,8 @@ export function CubePage() {
       </div>
       {settings.view === 'grid' ? (
         <CardGrid groups={groups} onSelect={(row) => setSelectedId(row.id)} />
+      ) : settings.view === 'columns' ? (
+        <CardColumns groups={groups} onSelect={(row) => setSelectedId(row.id)} />
       ) : (
         <CardTable
           groups={groups}
