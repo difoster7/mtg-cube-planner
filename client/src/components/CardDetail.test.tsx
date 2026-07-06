@@ -1,0 +1,70 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { CubeCard } from '@cube/shared';
+import { CardDetail } from './CardDetail';
+
+const row: CubeCard = {
+  id: 1,
+  cubeId: 2,
+  board: 'main',
+  notes: '',
+  addedAt: '2026-07-05',
+  tags: [],
+  card: {
+    scryfallId: 'abc',
+    name: 'Lightning Bolt',
+    manaCost: '{R}',
+    manaValue: 1,
+    colors: ['R'],
+    colorIdentity: ['R'],
+    typeLine: 'Instant',
+    oracleText: 'Deals 3 damage.',
+    rarity: 'common',
+    set: 'lea',
+    imageSmall: '',
+    imageNormal: '',
+    priceUsd: '1.50'
+  }
+};
+
+function jsonResponse(body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'content-type': 'application/json' }
+  });
+}
+
+function renderDetail() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <CardDetail row={row} onClose={() => {}} />
+    </QueryClientProvider>
+  );
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('CardDetail', () => {
+  it('adds a tag via the form', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    renderDetail();
+    await userEvent.type(screen.getByPlaceholderText(/add tag/i), 'storm{Enter}');
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+    expect(call?.[0]).toBe('/api/cubes/2/cards/1/tags');
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ name: 'storm' });
+  });
+
+  it('moves the card to the maybeboard', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    renderDetail();
+    await userEvent.click(screen.getByRole('button', { name: 'maybe' }));
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
+    expect(call?.[0]).toBe('/api/cubes/2/cards/1');
+    expect(JSON.parse(call?.[1]?.body as string)).toEqual({ board: 'maybe' });
+  });
+});

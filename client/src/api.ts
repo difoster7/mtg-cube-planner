@@ -1,4 +1,4 @@
-import type { Cube, CubeCard } from '@cube/shared';
+import type { Board, Cube, CubeCard, Tag } from '@cube/shared';
 
 async function req<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -23,3 +23,20 @@ export const removeCubeCard = (cubeId: number, rowId: number) =>
   req<void>(`/api/cubes/${cubeId}/cards/${rowId}`, { method: 'DELETE' });
 export const autocomplete = (q: string) =>
   req<string[]>(`/api/scryfall/autocomplete?q=${encodeURIComponent(q)}`);
+export const listTags = (cubeId: number) => req<Tag[]>(`/api/cubes/${cubeId}/tags`);
+export const addCardTag = (cubeId: number, rowId: number, name: string) =>
+  req<Tag>(`/api/cubes/${cubeId}/cards/${rowId}/tags`, {
+    method: 'POST',
+    body: JSON.stringify({ name })
+  });
+export const removeCardTag = (cubeId: number, rowId: number, tagId: number) =>
+  req<void>(`/api/cubes/${cubeId}/cards/${rowId}/tags/${tagId}`, { method: 'DELETE' });
+export const updateCubeCard = (
+  cubeId: number,
+  rowId: number,
+  patch: { notes?: string; board?: Board }
+) =>
+  req<CubeCard>(`/api/cubes/${cubeId}/cards/${rowId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch)
+  });
