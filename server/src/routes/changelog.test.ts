@@ -116,3 +116,46 @@ describe('changelog', () => {
     expect((await app.request(`/api/cubes/${cubeId}/versions`, json({}))).status).toBe(400);
   });
 });
+
+describe('revert', () => {
+  it('reverts composition to a named version via new events', async () => {
+    const app = setup();
+    const { cubeId, rowId } = await seed(app);
+    const version = await (
+      await app.request(`/api/cubes/${cubeId}/versions`, json({ name: 'v1' }))
+    ).json();
+    await app.request(`/api/cubes/${cubeId}/cards/${rowId}`, { method: 'DELETE' });
+
+    const res = await app.request(`/api/cubes/${cubeId}/revert`, json({ eventId: version.id }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ added: 1, cut: 0 });
+
+    const list = await (await app.request(`/api/cubes/${cubeId}/cards`)).json();
+    expect(list).toHaveLength(1);
+    expect(list[0].card.name).toBe('Lightning Bolt');
+
+    const log = await events(app, cubeId);
+    expect(log.at(-1).event).toMatchObject({ kind: 'add', name: 'Lightning Bolt' });
+    expect(log.filter((entry: { event: { kind: string } }) => entry.event.kind === 'cut')).toHaveLength(1);
+  });
+
+  it('cuts cards added after the version', async () => {
+    const app = setup();
+    const { cubeId } = await seed(app);
+    const version = await (
+      await app.request(`/api/cubes/${cubeId}/versions`, json({ name: 'v1' }))
+    ).json();
+    await app.request(`/api/cubes/${cubeId}/cards`, json({ name: 'Bolt' }));
+    const res = await app.request(`/api/cubes/${cubeId}/revert`, json({ eventId: version.id }));
+    expect(await res.json()).toEqual({ added: 0, cut: 1 });
+    expect(await (await app.request(`/api/cubes/${cubeId}/cards`)).json()).toHaveLength(1);
+  });
+
+  it('404s for an unknown event', async () => {
+    const app = setup();
+    const { cubeId } = await seed(app);
+    expect(
+      (await app.request(`/api/cubes/${cubeId}/revert`, json({ eventId: 999 }))).status
+    ).toBe(404);
+  });
+});
