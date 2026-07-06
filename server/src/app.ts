@@ -1,10 +1,20 @@
 import { Hono } from 'hono';
 import type { Db } from './db/index';
+import { cubeCardsRoutes } from './routes/cubeCards';
 import { cubesRoutes } from './routes/cubes';
+import { scryfallRoutes } from './routes/scryfall';
+import { autocompleteNames, fetchCardByName } from './scryfall/client';
 
-export function createApp(db: Db) {
+export interface AppDeps {
+  fetchCard?: typeof fetchCardByName;
+  autocomplete?: typeof autocompleteNames;
+}
+
+export function createApp(db: Db, deps: AppDeps = {}) {
   const app = new Hono();
   app.get('/api/health', (c) => c.json({ ok: true }));
   app.route('/api/cubes', cubesRoutes(db));
+  app.route('/api/cubes', cubeCardsRoutes(db, deps.fetchCard));
+  app.route('/api/scryfall', scryfallRoutes(deps.autocomplete));
   return app;
 }
