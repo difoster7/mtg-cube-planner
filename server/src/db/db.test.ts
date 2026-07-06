@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb } from './index';
-import { cardTags, cards, cubeCards, cubes, tags } from './schema';
+import { cardTags, cards, cubeCards, cubes, decks, drafts, tags } from './schema';
 
 describe('createDb', () => {
   it('creates a working in-memory database', () => {
@@ -37,5 +37,22 @@ describe('tags schema', () => {
     db.insert(cardTags).values({ cubeCardId: cc.id, tagId: tag.id }).run();
     db.delete(cubeCards).where(eq(cubeCards.id, cc.id)).run();
     expect(db.select().from(cardTags).all()).toHaveLength(0);
+  });
+});
+
+describe('drafts and decks schema', () => {
+  it('stores drafts and cascades decks on draft delete', () => {
+    const db = createDb(':memory:');
+    const cube = db.insert(cubes).values({ name: 'C' }).returning().get();
+    const draft = db
+      .insert(drafts)
+      .values({ cubeId: cube.id, state: '{}' })
+      .returning()
+      .get();
+    expect(draft.status).toBe('active');
+    const deck = db.insert(decks).values({ draftId: draft.id }).returning().get();
+    expect(JSON.parse(deck.lands)).toEqual({ W: 0, U: 0, B: 0, R: 0, G: 0 });
+    db.delete(drafts).where(eq(drafts.id, draft.id)).run();
+    expect(db.select().from(decks).all()).toHaveLength(0);
   });
 });
