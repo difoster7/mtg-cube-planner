@@ -1,4 +1,9 @@
-import { Route, Routes } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { Route, Routes, useMatch } from 'react-router-dom';
+import { listCubeCards } from './api';
+import { ChatSidebar } from './components/ChatSidebar';
+import { useProposalActions } from './hooks/useProposalActions';
 import { AnalysisPage } from './pages/AnalysisPage';
 import { CubeListPage } from './pages/CubeListPage';
 import { CubePage } from './pages/CubePage';
@@ -9,6 +14,9 @@ import { HistoryPage } from './pages/HistoryPage';
 import { ImportPage } from './pages/ImportPage';
 
 export default function App() {
+  const cubeMatch = useMatch('/cubes/:id/*');
+  const cubeExact = useMatch('/cubes/:id');
+  const cubeId = Number(cubeMatch?.params.id ?? cubeExact?.params.id ?? NaN);
   return (
     <div className="mx-auto max-w-5xl p-6">
       <Routes>
@@ -21,6 +29,23 @@ export default function App() {
         <Route path="/drafts/:id" element={<DraftPage />} />
         <Route path="/decks/:id" element={<DeckPage />} />
       </Routes>
+      {!Number.isNaN(cubeId) && <CubeAgent key={cubeId} cubeId={cubeId} />}
     </div>
+  );
+}
+
+function CubeAgent({ cubeId }: { cubeId: number }) {
+  const { data: cards } = useQuery({
+    queryKey: ['cube-cards', cubeId],
+    queryFn: () => listCubeCards(cubeId)
+  });
+  const onAccept = useProposalActions(cubeId, cards);
+  const names = useMemo(() => [...new Set((cards ?? []).map((r) => r.card.name))], [cards]);
+  const imageByName = useMemo(
+    () => new Map((cards ?? []).map((r) => [r.card.name.toLowerCase(), r.card.imageNormal])),
+    [cards]
+  );
+  return (
+    <ChatSidebar cubeId={cubeId} cardNames={names} imageByName={imageByName} onAccept={onAccept} />
   );
 }

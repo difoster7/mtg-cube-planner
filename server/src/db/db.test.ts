@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { createDb } from './index';
-import { cardTags, cards, cubeCards, cubes, decks, drafts, tags } from './schema';
+import { cardTags, cards, cubeCards, cubes, decks, drafts, settings, tags } from './schema';
 
 describe('createDb', () => {
   it('creates a working in-memory database', () => {
@@ -37,6 +37,18 @@ describe('tags schema', () => {
     db.insert(cardTags).values({ cubeCardId: cc.id, tagId: tag.id }).run();
     db.delete(cubeCards).where(eq(cubeCards.id, cc.id)).run();
     expect(db.select().from(cardTags).all()).toHaveLength(0);
+  });
+});
+
+describe('settings schema', () => {
+  it('upserts key/value pairs', () => {
+    const db = createDb(':memory:');
+    db.insert(settings).values({ key: 'k', value: 'v1' }).run();
+    db.insert(settings)
+      .values({ key: 'k', value: 'v2' })
+      .onConflictDoUpdate({ target: settings.key, set: { value: 'v2' } })
+      .run();
+    expect(db.select().from(settings).all()).toEqual([{ key: 'k', value: 'v2' }]);
   });
 });
 

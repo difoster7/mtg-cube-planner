@@ -74,6 +74,11 @@ export const tags = sqliteTable(
   (t) => [uniqueIndex('tags_cube_name_idx').on(t.cubeId, t.name)]
 );
 
+export const settings = sqliteTable('settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull()
+});
+
 export const drafts = sqliteTable('drafts', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   cubeId: integer('cube_id')

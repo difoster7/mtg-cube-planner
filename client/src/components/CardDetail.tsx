@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Board, CubeCard } from '@cube/shared';
 import { addCardTag, listTags, removeCardTag, updateCubeCard } from '../api';
+import { agentBus } from '../agentBus';
 import { TagChip } from './TagChip';
 
 export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => void }) {
@@ -69,6 +70,14 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
           </button>
         ))}
       </div>
+
+      <button
+        type="button"
+        onClick={() => agentBus.discuss(`Let's discuss ${row.card.name}.`)}
+        className="mt-2 text-sm text-blue-700 underline"
+      >
+        Discuss with agent
+      </button>
 
       <div className="mt-4">
         <h3 className="mb-1 text-sm font-semibold">Tags</h3>
