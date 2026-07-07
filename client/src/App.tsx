@@ -12,6 +12,7 @@ import { DraftPage } from './pages/DraftPage';
 import { DraftSetupPage } from './pages/DraftSetupPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ImportPage } from './pages/ImportPage';
+import { PrintPage } from './pages/PrintPage';
 
 export default function App() {
   const cubeMatch = useMatch('/cubes/:id/*');
@@ -25,6 +26,7 @@ export default function App() {
         <Route path="/cubes/:id/import" element={<ImportPage />} />
         <Route path="/cubes/:id/history" element={<HistoryPage />} />
         <Route path="/cubes/:id/analysis" element={<AnalysisPage />} />
+        <Route path="/cubes/:id/print" element={<PrintPage />} />
         <Route path="/cubes/:id/draft" element={<DraftSetupPage />} />
         <Route path="/drafts/:id" element={<DraftPage />} />
         <Route path="/decks/:id" element={<DeckPage />} />
