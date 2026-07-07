@@ -1,0 +1,262 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import type { AgentProposal, ChatMessage } from '@cube/shared';
+import { agentChat, getAgentSettings, setAgentKey } from '../api';
+import { agentBus } from '../agentBus';
+
+interface ProposalItem {
+  proposal: AgentProposal;
+  status: 'pending' | 'accepted' | 'rejected';
+}
+
+function proposalLabel(p: AgentProposal): string {
+  switch (p.kind) {
+    case 'add':
+      return `Add · ${p.cards.length} card${p.cards.length === 1 ? '' : 's'}`;
+    case 'cut':
+      return `Cut · ${p.cards.length} card${p.cards.length === 1 ? '' : 's'}`;
+    case 'package':
+      return `Package "${p.theme}" · ${p.cards.length} card${p.cards.length === 1 ? '' : 's'}`;
+    case 'tag':
+      return `Tag [${p.tags.join(', ')}] · ${p.cards.length} card${p.cards.length === 1 ? '' : 's'}`;
+  }
+}
+
+function proposalCardNames(p: AgentProposal): { name: string; reason?: string }[] {
+  return p.kind === 'tag' ? p.cards.map((name) => ({ name })) : p.cards;
+}
+
+function CardRefText({
+  text,
+  cardNames,
+  imageByName
+}: {
+  text: string;
+  cardNames: string[];
+  imageByName: Map<string, string>;
+}) {
+  if (!cardNames.length) return <>{text}</>;
+  const escaped = [...cardNames]
+    .sort((a, b) => b.length - a.length)
+    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const parts = text.split(new RegExp(`(${escaped.join('|')})`, 'gi'));
+  const lookup = new Set(cardNames.map((n) => n.toLowerCase()));
+  return (
+    <>
+      {parts.map((part, i) => {
+        const image = imageByName.get(part.toLowerCase());
+        if (!lookup.has(part.toLowerCase())) return <span key={i}>{part}</span>;
+        return (
+          <span key={i} className="group relative font-semibold text-blue-800">
+            {part}
+            {image && (
+              <span className="pointer-events-none absolute bottom-full left-0 z-30 hidden w-48 group-hover:block">
+                <img src={image} alt={part} className="w-48 rounded-lg shadow-xl" />
+              </span>
+            )}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+export function ChatSidebar({
+  cubeId,
+  cardNames = [],
+  imageByName = new Map(),
+  onAccept
+}: {
+  cubeId: number;
+  cardNames?: string[];
+  imageByName?: Map<string, string>;
+  onAccept?: (proposal: AgentProposal) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [input, setInput] = useState('');
+  const [history, setHistory] = useState<ChatMessage[]>([]);
+  const [proposals, setProposals] = useState<ProposalItem[]>([]);
+  const [keyInput, setKeyInput] = useState('');
+  const queryClient = useQueryClient();
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const { data: agentSettings } = useQuery({
+    queryKey: ['agent-settings'],
+    queryFn: getAgentSettings
+  });
+
+  useEffect(
+    () =>
+      agentBus.subscribe((prompt) => {
+        setOpen(true);
+        setInput(prompt);
+      }),
+    []
+  );
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [history, proposals]);
+
+  const saveKey = useMutation({
+    mutationFn: (key: string) => setAgentKey(key),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['agent-settings'] })
+  });
+
+  const send = useMutation({
+    mutationFn: (messages: ChatMessage[]) => agentChat(cubeId, messages),
+    onSuccess: (result) => {
+      setHistory((h) => [...h, { role: 'assistant', content: result.reply }]);
+      setProposals((p) => [
+        ...p,
+        ...result.proposals.map((proposal) => ({ proposal, status: 'pending' as const }))
+      ]);
+    }
+  });
+
+  const submit = () => {
+    const content = input.trim();
+    if (!content || send.isPending) return;
+    const next: ChatMessage[] = [...history, { role: 'user', content }];
+    setHistory(next);
+    setInput('');
+    send.mutate(next);
+  };
+
+  const resolve = async (index: number, accept: boolean) => {
+    const item = proposals[index];
+    if (!item || item.status !== 'pending') return;
+    if (accept && onAccept) await onAccept(item.proposal);
+    setProposals((list) =>
+      list.map((p, i) => (i === index ? { ...p, status: accept ? 'accepted' : 'rejected' } : p))
+    );
+  };
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="fixed bottom-4 right-4 z-20 rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-lg"
+      >
+        Agent
+      </button>
+    );
+  }
+
+  return (
+    <aside className="fixed right-0 top-0 z-20 flex h-full w-96 flex-col border-l bg-white shadow-xl">
+      <div className="flex items-center justify-between border-b p-3">
+        <h2 className="text-sm font-bold">Cube agent</h2>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="px-2 text-gray-500 hover:text-black"
+        >
+          ✕
+        </button>
+      </div>
+
+      {agentSettings && !agentSettings.hasKey ? (
+        <form
+          className="space-y-2 p-4 text-sm"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (keyInput.trim()) saveKey.mutate(keyInput.trim());
+          }}
+        >
+          <p>
+            Enter your Anthropic API key. It is stored on the local server and never sent to the
+            browser again.
+          </p>
+          <input
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            type="password"
+            placeholder="sk-ant-…"
+            className="w-full rounded border px-2 py-1"
+          />
+          <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-white">
+            Save key
+          </button>
+          {saveKey.isError && <p className="text-red-600">{saveKey.error.message}</p>}
+        </form>
+      ) : (
+        <>
+          <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm">
+            {history.length === 0 && (
+              <p className="text-gray-500">
+                Ask about your cube — curve, archetypes, what to add or cut. Suggestions arrive as
+                proposals you can accept or reject.
+              </p>
+            )}
+            {history.map((m, i) => (
+              <div
+                key={i}
+                className={`rounded-lg px-3 py-2 ${
+                  m.role === 'user' ? 'ml-6 bg-blue-50' : 'mr-6 bg-gray-100'
+                }`}
+              >
+                {m.role === 'assistant' ? (
+                  <CardRefText text={m.content} cardNames={cardNames} imageByName={imageByName} />
+                ) : (
+                  m.content
+                )}
+              </div>
+            ))}
+            {proposals.map((item, i) => (
+              <div
+                key={`p-${i}`}
+                className="mr-6 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2"
+              >
+                <p className="font-semibold">{proposalLabel(item.proposal)}</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {proposalCardNames(item.proposal).map((cardRef) => (
+                    <li key={cardRef.name}>
+                      {cardRef.name}
+                      {cardRef.reason && <span className="text-gray-600"> — {cardRef.reason}</span>}
+                    </li>
+                  ))}
+                </ul>
+                {item.status === 'pending' ? (
+                  <div className="mt-2 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => resolve(i, true)}
+                      className="rounded bg-green-600 px-3 py-0.5 text-white"
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => resolve(i, false)}
+                      className="rounded border px-3 py-0.5"
+                    >
+                      Reject
+                    </button>
+                  </div>
+                ) : (
+                  <p className="mt-1 text-xs font-semibold uppercase text-gray-500">{item.status}</p>
+                )}
+              </div>
+            ))}
+            {send.isPending && <p className="text-gray-500">Thinking…</p>}
+            {send.isError && <p className="text-red-600">{send.error.message}</p>}
+            <div ref={bottomRef} />
+          </div>
+          <div className="border-t p-3">
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') submit();
+              }}
+              placeholder="Ask the agent…"
+              className="w-full rounded border px-2 py-1.5 text-sm"
+            />
+          </div>
+        </>
+      )}
+    </aside>
+  );
+}
