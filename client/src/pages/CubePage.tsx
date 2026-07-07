@@ -95,6 +95,9 @@ export function CubePage() {
           >
             Export .csv
           </button>
+          <Link to={`/cubes/${cubeId}/analysis`} className="text-sm text-blue-700 underline">
+            Analysis
+          </Link>
           <Link to={`/cubes/${cubeId}/draft`} className="text-sm text-blue-700 underline">
             Draft
           </Link>
