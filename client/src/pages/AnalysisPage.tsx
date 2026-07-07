@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   archetypeCoverage,
@@ -9,11 +9,15 @@ import {
   duplicateCards,
   manaCurve,
   manaFixing,
+  replayChangelog,
+  replayTags,
   typeBreakdown,
   untaggedCards,
-  type AnalysisRow
+  versionsIn,
+  type AnalysisRow,
+  type CardData
 } from '@cube/shared';
-import { listCubeCards } from '../api';
+import { listChangelog, listCubeCards, resolveCards } from '../api';
 
 const CAT_LABEL: Record<string, string> = {
   W: 'White',
@@ -61,18 +65,66 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 export function AnalysisPage() {
   const cubeId = Number(useParams().id);
+  const [versionId, setVersionId] = useState<number | undefined>(undefined);
   const { data: cards } = useQuery({
     queryKey: ['cube-cards', cubeId],
     queryFn: () => listCubeCards(cubeId)
   });
+  const { data: entries } = useQuery({
+    queryKey: ['changelog', cubeId],
+    queryFn: () => listChangelog(cubeId)
+  });
+  const versions = useMemo(() => versionsIn(entries ?? []), [entries]);
+  const historical = versionId !== undefined;
 
-  const rows: AnalysisRow[] = useMemo(
-    () =>
-      (cards ?? [])
-        .filter((r) => r.board === 'main')
-        .map((r) => ({ card: r.card, tags: r.tags.map((t) => t.name) })),
+  const currentByScryfallId = useMemo(
+    () => new Map((cards ?? []).map((r) => [r.card.scryfallId, r.card])),
     [cards]
   );
+
+  const versionState = useMemo(
+    () => (historical ? replayChangelog(entries ?? [], versionId) : null),
+    [historical, entries, versionId]
+  );
+
+  const missingNames = useMemo(() => {
+    if (!versionState) return [] as string[];
+    const names: string[] = [];
+    for (const key of versionState.counts.keys()) {
+      const [scryfallId, board] = key.split('|');
+      if (board !== 'main' || currentByScryfallId.has(scryfallId)) continue;
+      names.push(versionState.names.get(scryfallId) ?? scryfallId);
+    }
+    return [...new Set(names)];
+  }, [versionState, currentByScryfallId]);
+
+  const { data: resolvedMissing } = useQuery({
+    queryKey: ['analysis-resolve', cubeId, versionId],
+    queryFn: () => resolveCards(missingNames),
+    enabled: historical && missingNames.length > 0
+  });
+
+  const rows: AnalysisRow[] = useMemo(() => {
+    if (!historical) {
+      return (cards ?? [])
+        .filter((r) => r.board === 'main')
+        .map((r) => ({ card: r.card, tags: r.tags.map((t) => t.name) }));
+    }
+    if (!versionState) return [];
+    const tagsAt = replayTags(entries ?? [], versionId);
+    const byName: Record<string, CardData> = resolvedMissing?.resolved ?? {};
+    const out: AnalysisRow[] = [];
+    for (const [key, count] of versionState.counts) {
+      const [scryfallId, board] = key.split('|');
+      if (board !== 'main') continue;
+      const name = versionState.names.get(scryfallId) ?? scryfallId;
+      const cardData = currentByScryfallId.get(scryfallId) ?? byName[name];
+      if (!cardData) continue;
+      const tagNames = tagsAt.get(scryfallId) ?? [];
+      for (let i = 0; i < count; i++) out.push({ card: cardData, tags: tagNames });
+    }
+    return out;
+  }, [historical, cards, versionState, entries, versionId, resolvedMissing, currentByScryfallId]);
 
   const curve = manaCurve(rows);
   const balance = colorBalance(rows);
@@ -90,6 +142,23 @@ export function AnalysisPage() {
       <div className="mb-4 flex items-baseline justify-between">
         <h1 className="text-2xl font-bold">Analysis</h1>
         <div className="flex items-baseline gap-4">
+          <label className="flex items-center gap-1 text-sm">
+            As of
+            <select
+              value={versionId ?? ''}
+              onChange={(e) =>
+                setVersionId(e.target.value === '' ? undefined : Number(e.target.value))
+              }
+              className="rounded border px-1 py-0.5"
+            >
+              <option value="">Now</option>
+              {versions.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <span className="text-sm text-gray-600">{total} cards</span>
           <Link to={`/cubes/${cubeId}`} className="text-sm text-blue-700 underline">
             Back to cube

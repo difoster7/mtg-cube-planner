@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AnalysisPage } from './AnalysisPage';
@@ -97,5 +98,34 @@ describe('AnalysisPage', () => {
     expect(screen.getByText(/1 untagged/i)).toBeInTheDocument();
     // mana fixing guideline line
     expect(screen.getByText(/mana fixing: 0 \/ 0 recommended/i)).toBeInTheDocument();
+  });
+});
+
+describe('AnalysisPage at a version', () => {
+  it('computes stats from the changelog, resolving cut cards by name', async () => {
+    const entries = [
+      { id: 1, cubeId: 1, createdAt: '', event: { kind: 'add', scryfallId: 'x', name: 'Card X', board: 'main' } },
+      { id: 2, cubeId: 1, createdAt: '', event: { kind: 'add', scryfallId: 'a', name: 'Card A', board: 'main' } },
+      { id: 3, cubeId: 1, createdAt: '', event: { kind: 'version', name: 'v1' } },
+      { id: 4, cubeId: 1, createdAt: '', event: { kind: 'cut', scryfallId: 'x', name: 'Card X', board: 'main' } }
+    ];
+    const current = [cubeCards[0]]; // only Card A remains
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === '/api/cubes/1/cards') return jsonResponse(current);
+        if (url === '/api/cubes/1/changelog') return jsonResponse(entries);
+        if (url === '/api/cards/resolve' && init?.method === 'POST') {
+          expect(JSON.parse(init.body as string)).toEqual({ names: ['Card X'] });
+          return jsonResponse({ resolved: { 'Card X': card('x', { name: 'Card X' }) }, unresolved: [] });
+        }
+        return jsonResponse({ error: `unexpected ${url}` });
+      })
+    );
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText(/1 cards/i)).toBeInTheDocument());
+    await userEvent.selectOptions(screen.getByLabelText(/as of/i), '3');
+    await waitFor(() => expect(screen.getByText(/2 cards/i)).toBeInTheDocument());
   });
 });
