@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   diffChangelog,
   replayChangelog,
+  replayTags,
   versionsIn,
   type ChangelogEntry,
   type ChangelogEvent
@@ -61,5 +62,19 @@ describe('diffChangelog', () => {
 describe('versionsIn', () => {
   it('extracts version markers', () => {
     expect(versionsIn(sample)).toEqual([{ id: 3, name: 'v1', createdAt: '2026-07-06' }]);
+  });
+});
+
+describe('replayTags', () => {
+  const tagged: ChangelogEntry[] = [
+    e(1, { kind: 'tag', scryfallId: 'a', name: 'A', tag: 'burn', action: 'add' }),
+    e(2, { kind: 'tag', scryfallId: 'a', name: 'A', tag: 'combo', action: 'add' }),
+    e(3, { kind: 'version', name: 'v1' }),
+    e(4, { kind: 'tag', scryfallId: 'a', name: 'A', tag: 'burn', action: 'remove' })
+  ];
+
+  it('applies adds and removes up to a point', () => {
+    expect(replayTags(tagged, 3).get('a')?.sort()).toEqual(['burn', 'combo']);
+    expect(replayTags(tagged).get('a')).toEqual(['combo']);
   });
 });

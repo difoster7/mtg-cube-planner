@@ -77,6 +77,20 @@ export function diffChangelog(
   return { added: added.sort(byName), cut: cut.sort(byName) };
 }
 
+export function replayTags(entries: ChangelogEntry[], uptoId?: number): Map<string, string[]> {
+  const sets = new Map<string, Set<string>>();
+  for (const entry of entries) {
+    if (uptoId !== undefined && entry.id > uptoId) break;
+    const ev = entry.event;
+    if (ev.kind !== 'tag') continue;
+    const set = sets.get(ev.scryfallId) ?? new Set<string>();
+    if (ev.action === 'add') set.add(ev.tag);
+    else set.delete(ev.tag);
+    sets.set(ev.scryfallId, set);
+  }
+  return new Map([...sets.entries()].map(([id, set]) => [id, [...set]]));
+}
+
 export function versionsIn(
   entries: ChangelogEntry[]
 ): { id: number; name: string; createdAt: string }[] {
