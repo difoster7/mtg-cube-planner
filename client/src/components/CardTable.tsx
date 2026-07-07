@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import type { CardGroup, CubeCard } from '@cube/shared';
+import { agentBus } from '../agentBus';
 import { TagChip } from './TagChip';
 
 export function CardTable({
@@ -40,6 +41,10 @@ export function CardTable({
                 key={`${group.key}-${row.id}`}
                 className="cursor-pointer border-b hover:bg-gray-50"
                 onClick={() => onSelect(row)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  agentBus.discuss(`Let's discuss ${row.card.name}.`);
+                }}
               >
                 <td className="py-1.5">
                   {row.card.name}
