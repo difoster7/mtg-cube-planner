@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AgentProposal } from '@cube/shared';
 import { ChatSidebar } from './ChatSidebar';
 
 function jsonResponse(body: unknown) {
@@ -11,7 +12,7 @@ function jsonResponse(body: unknown) {
   });
 }
 
-function renderSidebar(onAccept?: (p: unknown) => Promise<void>) {
+function renderSidebar(onAccept?: (p: AgentProposal) => Promise<void>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -19,7 +20,7 @@ function renderSidebar(onAccept?: (p: unknown) => Promise<void>) {
         cubeId={1}
         cardNames={['Lightning Bolt']}
         imageByName={new Map([['lightning bolt', 'http://img']])}
-        onAccept={onAccept as ((p: never) => Promise<void>) | undefined}
+        onAccept={onAccept}
       />
     </QueryClientProvider>
   );
