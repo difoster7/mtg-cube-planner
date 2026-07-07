@@ -1,4 +1,4 @@
-import { mapScryfallCard, type CardRow } from './map';
+import { mapScryfallCard, type CardRow, type ScryfallCardJson } from './map';
 
 const BASE = 'https://api.scryfall.com';
 const HEADERS = { 'User-Agent': 'mtg-cube-planner/0.1', Accept: 'application/json' };
@@ -26,4 +26,29 @@ export async function fetchCardByName(name: string): Promise<CardRow | null> {
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Scryfall card lookup failed: ${res.status}`);
   return mapScryfallCard(await res.json());
+}
+
+export interface ScryfallSearchResult {
+  name: string;
+  manaCost: string;
+  typeLine: string;
+  oracleText: string;
+  rarity: string;
+}
+
+export async function searchScryfall(query: string, limit = 8): Promise<ScryfallSearchResult[]> {
+  const res = await throttledFetch(`${BASE}/cards/search?q=${encodeURIComponent(query)}`);
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Scryfall search failed: ${res.status}`);
+  const body = (await res.json()) as { data: ScryfallCardJson[] };
+  return body.data.slice(0, limit).map((sf) => {
+    const face = sf.card_faces?.[0];
+    return {
+      name: sf.name,
+      manaCost: sf.mana_cost ?? face?.mana_cost ?? '',
+      typeLine: sf.type_line ?? face?.type_line ?? '',
+      oracleText: sf.oracle_text ?? face?.oracle_text ?? '',
+      rarity: sf.rarity ?? ''
+    };
+  });
 }

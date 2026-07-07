@@ -1,3 +1,4 @@
+export * from './agent';
 export * from './analysis';
 export * from './bots';
 export * from './card';

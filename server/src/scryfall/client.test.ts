@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { autocompleteNames, fetchCardByName } from './client';
+import { autocompleteNames, fetchCardByName, searchScryfall } from './client';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -61,5 +61,42 @@ describe('fetchCardByName', () => {
   it('throws on server errors', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, 500)));
     await expect(fetchCardByName('bolt')).rejects.toThrow('500');
+  });
+});
+
+describe('searchScryfall', () => {
+  it('maps search results to compact entries', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          data: [
+            {
+              id: '1',
+              name: 'Lightning Bolt',
+              mana_cost: '{R}',
+              type_line: 'Instant',
+              oracle_text: 'Deals 3 damage.',
+              rarity: 'common'
+            }
+          ]
+        })
+      )
+    );
+    const results = await searchScryfall('bolt');
+    expect(results).toEqual([
+      {
+        name: 'Lightning Bolt',
+        manaCost: '{R}',
+        typeLine: 'Instant',
+        oracleText: 'Deals 3 damage.',
+        rarity: 'common'
+      }
+    ]);
+  });
+
+  it('returns [] on 404 (no results)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse({}, 404)));
+    expect(await searchScryfall('xyzzy')).toEqual([]);
   });
 });
