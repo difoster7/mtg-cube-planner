@@ -20,9 +20,12 @@ export type ImageFetcher = (url: string) => Promise<Uint8Array | null>;
 
 export const defaultImageFetcher: ImageFetcher = async (url) => {
   try {
-    const res = await fetch(url);
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'mtg-cube-planner/0.1', Accept: 'image/*' }
+    });
     if (!res.ok) return null;
-    return new Uint8Array(await res.arrayBuffer());
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    return res.headers.get('content-type')?.startsWith('image/') ? bytes : null;
   } catch {
     return null;
   }
