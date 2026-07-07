@@ -107,6 +107,9 @@ export function CubePage() {
           <Link to={`/cubes/${cubeId}/history`} className="text-sm text-blue-700 underline">
             History
           </Link>
+          <Link to={`/cubes/${cubeId}/print`} className="text-sm text-blue-700 underline">
+            Print
+          </Link>
           <Link to="/" className="text-sm text-blue-700 underline">
             All cubes
           </Link>

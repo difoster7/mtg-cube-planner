@@ -7,6 +7,7 @@ export * from './colors';
 export * from './deck';
 export * from './deckExport';
 export * from './draft';
+export * from './draftStats';
 export * from './export';
 export * from './filter';
 export * from './import';

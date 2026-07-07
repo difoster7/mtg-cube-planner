@@ -6,6 +6,7 @@ import {
   colorBalance,
   colorPairSupport,
   creatureRatioByColor,
+  draftStats,
   duplicateCards,
   manaCurve,
   manaFixing,
@@ -17,7 +18,7 @@ import {
   type AnalysisRow,
   type CardData
 } from '@cube/shared';
-import { listChangelog, listCubeCards, resolveCards } from '../api';
+import { listChangelog, listCubeCards, listDrafts, resolveCards } from '../api';
 
 const CAT_LABEL: Record<string, string> = {
   W: 'White',
@@ -76,6 +77,15 @@ export function AnalysisPage() {
   });
   const versions = useMemo(() => versionsIn(entries ?? []), [entries]);
   const historical = versionId !== undefined;
+
+  const { data: drafts } = useQuery({
+    queryKey: ['drafts', cubeId],
+    queryFn: () => listDrafts(cubeId)
+  });
+  const pickStats = useMemo(
+    () => draftStats((drafts ?? []).filter((d) => d.status === 'complete').map((d) => d.state)),
+    [drafts]
+  );
 
   const currentByScryfallId = useMemo(
     () => new Map((cards ?? []).map((r) => [r.card.scryfallId, r.card])),
@@ -278,6 +288,37 @@ export function AnalysisPage() {
             )}
           </li>
         </ul>
+      </Section>
+
+      <Section title="Draft stats">
+        {pickStats.length === 0 ? (
+          <p className="text-sm text-gray-600">No completed drafts yet.</p>
+        ) : (
+          <table className="text-sm">
+            <thead>
+              <tr className="text-left">
+                <th className="pr-4">Card</th>
+                <th className="pr-4">Drafted</th>
+                <th className="pr-4">1st pick</th>
+                <th className="pr-4">Avg pick</th>
+                <th>Wheeled</th>
+              </tr>
+            </thead>
+            <tbody>
+              {pickStats.slice(0, 30).map((s) => (
+                <tr key={s.scryfallId}>
+                  <td className="pr-4">
+                    {currentByScryfallId.get(s.scryfallId)?.name ?? s.scryfallId}
+                  </td>
+                  <td className="pr-4">{s.timesDrafted}</td>
+                  <td className="pr-4">{Math.round(s.firstPickRate * 100)}%</td>
+                  <td className="pr-4">{s.avgPickPosition.toFixed(1)}</td>
+                  <td>{Math.round(s.wheelRate * 100)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </Section>
     </div>
   );

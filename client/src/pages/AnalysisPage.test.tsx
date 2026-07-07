@@ -82,6 +82,7 @@ describe('AnalysisPage', () => {
       vi.fn(async (url: string) => {
         if (url === '/api/cubes/1/cards') return jsonResponse(cubeCards);
         if (url === '/api/cubes/1/changelog') return jsonResponse([]);
+        if (url === '/api/cubes/1/drafts') return jsonResponse([]);
         return jsonResponse({ error: `unexpected ${url}` });
       })
     );
@@ -115,6 +116,7 @@ describe('AnalysisPage at a version', () => {
       vi.fn(async (url: string, init?: RequestInit) => {
         if (url === '/api/cubes/1/cards') return jsonResponse(current);
         if (url === '/api/cubes/1/changelog') return jsonResponse(entries);
+        if (url === '/api/cubes/1/drafts') return jsonResponse([]);
         if (url === '/api/cards/resolve' && init?.method === 'POST') {
           expect(JSON.parse(init.body as string)).toEqual({ names: ['Card X'] });
           return jsonResponse({ resolved: { 'Card X': card('x', { name: 'Card X' }) }, unresolved: [] });
@@ -127,5 +129,48 @@ describe('AnalysisPage at a version', () => {
     await waitFor(() => expect(screen.getByText(/1 cards/i)).toBeInTheDocument());
     await userEvent.selectOptions(screen.getByLabelText(/as of/i), '3');
     await waitFor(() => expect(screen.getByText(/2 cards/i)).toBeInTheDocument());
+  });
+});
+
+describe('AnalysisPage draft stats', () => {
+  it('aggregates first-pick, avg position, wheel rates from saved drafts', async () => {
+    const draftState = {
+      config: { players: 2, packsPerPlayer: 1, cardsPerPack: 4, picksPerRound: 1, seed: 1 },
+      round: 0,
+      hands: [],
+      unopened: [],
+      pools: [],
+      pickedThisStep: [],
+      history: [
+        { seat: 0, cardId: 'a', round: 0, pickInRound: 0 },
+        { seat: 1, cardId: 'b', round: 0, pickInRound: 0 },
+        { seat: 0, cardId: 'b2', round: 0, pickInRound: 2 }
+      ],
+      complete: true
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (url === '/api/cubes/1/cards') return jsonResponse(cubeCards);
+        if (url === '/api/cubes/1/changelog') return jsonResponse([]);
+        if (url === '/api/cubes/1/drafts')
+          return jsonResponse([
+            { id: 1, cubeId: 1, status: 'complete', state: draftState, createdAt: '' }
+          ]);
+        return jsonResponse({ error: `unexpected ${url}` });
+      })
+    );
+    renderPage();
+
+    await waitFor(() => expect(screen.getByText(/draft stats/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Card A')).toBeInTheDocument());
+    const row = screen.getByText('Card A').closest('tr')!;
+    expect(row.textContent).toContain('100%');
+    expect(row.textContent).toContain('1.0');
+    // 'b' and 'b2' both resolve to cube cards named "Card B" → two stats rows
+    const bRows = screen.getAllByText('Card B').map((el) => el.closest('tr')!);
+    expect(bRows).toHaveLength(2);
+    // the 'b2' pick at position 3 with 2 players wheeled (avg pick 3.0)
+    expect(bRows.some((r) => r.textContent?.includes('3.0'))).toBe(true);
   });
 });

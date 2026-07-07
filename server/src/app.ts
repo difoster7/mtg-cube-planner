@@ -2,12 +2,14 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import type { AgentDeps } from './agent/agent';
 import type { Db } from './db/index';
+import type { ImageFetcher } from './pdf/proxies';
 import { agentRoutes } from './routes/agent';
 import { changelogRoutes } from './routes/changelog';
 import { cubeCardsRoutes } from './routes/cubeCards';
 import { cubesRoutes } from './routes/cubes';
 import { draftsRoutes } from './routes/drafts';
 import { importRoutes } from './routes/import';
+import { proxiesRoutes } from './routes/proxies';
 import { scryfallRoutes } from './routes/scryfall';
 import { settingsRoutes } from './routes/settings';
 import { tagsRoutes } from './routes/tags';
@@ -17,6 +19,7 @@ export interface AppDeps {
   fetchCard?: typeof fetchCardByName;
   autocomplete?: typeof autocompleteNames;
   callModel?: AgentDeps['callModel'];
+  fetchImage?: ImageFetcher;
 }
 
 export function createApp(db: Db, deps: AppDeps = {}) {
@@ -30,6 +33,7 @@ export function createApp(db: Db, deps: AppDeps = {}) {
   app.route('/api', draftsRoutes(db));
   app.route('/api/settings', settingsRoutes(db));
   app.route('/api/cubes', agentRoutes(db, { callModel: deps.callModel, fetcher: deps.fetchCard }));
+  app.route('/api/cubes', proxiesRoutes(db, deps.fetchImage));
   app.route('/api/scryfall', scryfallRoutes(deps.autocomplete));
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
   app.use('*', serveStatic({ root: '../client/dist' }));
