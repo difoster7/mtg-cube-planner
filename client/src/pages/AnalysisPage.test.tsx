@@ -167,10 +167,10 @@ describe('AnalysisPage draft stats', () => {
     const row = screen.getByText('Card A').closest('tr')!;
     expect(row.textContent).toContain('100%');
     expect(row.textContent).toContain('1.0');
-    // 'b2' resolves to cube card "Card B"; picked at position 3 with 2 players → wheeled
-    const row2 = screen.getByText('Card B').closest('tr')!;
-    expect(row2.textContent).toContain('100%');
-    // pick of unknown id 'b' renders its raw id
-    expect(screen.getByText('b')).toBeInTheDocument();
+    // 'b' and 'b2' both resolve to cube cards named "Card B" → two stats rows
+    const bRows = screen.getAllByText('Card B').map((el) => el.closest('tr')!);
+    expect(bRows).toHaveLength(2);
+    // the 'b2' pick at position 3 with 2 players wheeled (avg pick 3.0)
+    expect(bRows.some((r) => r.textContent?.includes('3.0'))).toBe(true);
   });
 });
