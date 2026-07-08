@@ -7,29 +7,29 @@ function setup() {
 }
 
 describe('agent settings', () => {
-  it('reports hasKey=false, stores a key, never echoes it', async () => {
+  it('reports hasToken=false, stores a token, never echoes it', async () => {
     const app = setup();
-    expect(await (await app.request('/api/settings/agent')).json()).toEqual({ hasKey: false });
+    expect(await (await app.request('/api/settings/agent')).json()).toEqual({ hasToken: false });
 
     const put = await app.request('/api/settings/agent', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ apiKey: 'sk-ant-test123' })
+      body: JSON.stringify({ token: 'sk-ant-oat-test123' })
     });
     expect(put.status).toBe(200);
     const putBody = await put.json();
-    expect(putBody).toEqual({ hasKey: true });
+    expect(putBody).toEqual({ hasToken: true });
     expect(JSON.stringify(putBody)).not.toContain('sk-ant');
 
-    expect(await (await app.request('/api/settings/agent')).json()).toEqual({ hasKey: true });
+    expect(await (await app.request('/api/settings/agent')).json()).toEqual({ hasToken: true });
   });
 
-  it('400s on empty key', async () => {
+  it('400s on empty token', async () => {
     const app = setup();
     const res = await app.request('/api/settings/agent', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ apiKey: '  ' })
+      body: JSON.stringify({ token: '  ' })
     });
     expect(res.status).toBe(400);
   });

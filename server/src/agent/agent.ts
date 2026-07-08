@@ -1,122 +1,42 @@
 import { eq } from 'drizzle-orm';
-import {
-  colorBalance,
-  manaCurve,
-  type AgentProposal,
-  type AnalysisRow,
-  type ChatMessage,
-  type ProposalCard
-} from '@cube/shared';
-import { resolveCard, toCardData } from '../cards';
+import { query, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { colorBalance, manaCurve, type AgentProposal, type AnalysisRow } from '@cube/shared';
 import type { Db } from '../db/index';
-import { cards, cubeCards, cubes } from '../db/schema';
-import { fetchCardByName, searchScryfall } from '../scryfall/client';
-import { cardTagsForCube } from '../tags';
-import { callAnthropic, type AnthropicResponse } from './anthropic';
+import { cubes } from '../db/schema';
+import { createCubeMcpServer, createToolHandlers, cubeRows, CUBE_TOOL_NAMES, type ToolDeps } from './tools';
 
-export type { AnthropicContentBlock, AnthropicResponse } from './anthropic';
+export const AGENT_MODEL = 'opus';
+const MAX_TURNS = 8;
 
-export const AGENT_MODEL = 'claude-sonnet-5';
-const MAX_ITERATIONS = 8;
-
-export interface AgentDeps {
-  apiKey: string;
-  callModel?: (apiKey: string, body: unknown) => Promise<AnthropicResponse>;
-  fetcher?: typeof fetchCardByName;
-  search?: typeof searchScryfall;
-}
-
-const cardListSchema = {
-  type: 'array',
-  items: {
-    type: 'object',
-    properties: { name: { type: 'string' }, reason: { type: 'string' } },
-    required: ['name']
-  }
-};
-
-const TOOLS = [
-  {
-    name: 'get_cube',
-    description:
-      'Read the full cube list: every card with mana value, colors, type, rarity, board, and tags.',
-    input_schema: { type: 'object', properties: {}, additionalProperties: false }
-  },
-  {
-    name: 'lookup_card',
-    description: 'Look up a single Magic card by (fuzzy) name. Returns its details or "not found".',
-    input_schema: {
-      type: 'object',
-      properties: { name: { type: 'string' } },
-      required: ['name']
-    }
-  },
-  {
-    name: 'search_scryfall',
-    description:
-      'Search Scryfall with full search syntax (e.g. "o:storm cmc<=3"). Returns up to 8 compact results.',
-    input_schema: {
-      type: 'object',
-      properties: { query: { type: 'string' } },
-      required: ['query']
-    }
-  },
-  {
-    name: 'propose_add',
-    description:
-      'Propose adding cards to the cube. The user reviews and accepts or rejects; you never change the cube directly.',
-    input_schema: {
-      type: 'object',
-      properties: { cards: cardListSchema },
-      required: ['cards']
-    }
-  },
-  {
-    name: 'propose_cut',
-    description: 'Propose cutting cards from the cube. The user reviews and accepts or rejects.',
-    input_schema: {
-      type: 'object',
-      properties: { cards: cardListSchema },
-      required: ['cards']
-    }
-  },
-  {
-    name: 'propose_package',
-    description:
-      'Propose a themed package of cards. Accepted packages land on the maybeboard tagged with the theme.',
-    input_schema: {
-      type: 'object',
-      properties: { theme: { type: 'string' }, cards: cardListSchema },
-      required: ['theme', 'cards']
-    }
-  },
-  {
-    name: 'propose_tags',
-    description: 'Propose adding tags to existing cube cards. The user reviews and accepts or rejects.',
-    input_schema: {
-      type: 'object',
-      properties: {
-        cards: { type: 'array', items: { type: 'string' } },
-        tags: { type: 'array', items: { type: 'string' } }
-      },
-      required: ['cards', 'tags']
-    }
-  }
+const DISALLOWED_BUILTINS = [
+  'Bash',
+  'BashOutput',
+  'Edit',
+  'ExitPlanMode',
+  'Glob',
+  'Grep',
+  'KillShell',
+  'NotebookEdit',
+  'Read',
+  'SlashCommand',
+  'Task',
+  'TodoWrite',
+  'WebFetch',
+  'WebSearch',
+  'Write'
 ];
 
-function cubeRows(db: Db, cubeId: number) {
-  const rows = db
-    .select()
-    .from(cubeCards)
-    .innerJoin(cards, eq(cubeCards.scryfallId, cards.scryfallId))
-    .where(eq(cubeCards.cubeId, cubeId))
-    .all();
-  const tagMap = cardTagsForCube(db, cubeId);
-  return rows.map((row) => ({
-    card: toCardData(row.cards),
-    board: row.cube_cards.board,
-    tags: (tagMap.get(row.cube_cards.id) ?? []).map((t) => t.name)
-  }));
+export type RunQuery = (args: { prompt: string; options: Options }) => AsyncIterable<SDKMessage>;
+
+export interface AgentDeps extends ToolDeps {
+  token: string;
+  runQuery?: RunQuery;
+}
+
+export interface AgentTurnResult {
+  reply: string;
+  proposals: AgentProposal[];
+  sessionId: string | null;
 }
 
 function buildSystemPrompt(db: Db, cubeId: number): string {
@@ -148,93 +68,54 @@ function buildSystemPrompt(db: Db, cubeId: number): string {
 export async function runAgentTurn(
   db: Db,
   cubeId: number,
-  history: ChatMessage[],
+  message: string,
+  sessionId: string | undefined,
   deps: AgentDeps
-): Promise<{ reply: string; proposals: AgentProposal[] }> {
-  const callModel = deps.callModel ?? callAnthropic;
-  const fetcher = deps.fetcher ?? fetchCardByName;
-  const search = deps.search ?? searchScryfall;
+): Promise<AgentTurnResult> {
+  const runQuery = deps.runQuery ?? ((args: { prompt: string; options: Options }) => query(args));
   const proposals: AgentProposal[] = [];
+  const handlers = createToolHandlers(db, cubeId, proposals, deps);
 
-  const runTool = async (name: string, input: Record<string, unknown>): Promise<string> => {
-    switch (name) {
-      case 'get_cube': {
-        const rows = cubeRows(db, cubeId).map((r) => ({
-          name: r.card.name,
-          mv: r.card.manaValue,
-          colors: r.card.colors.join('') || 'C',
-          type: r.card.typeLine,
-          rarity: r.card.rarity,
-          board: r.board,
-          tags: r.tags
-        }));
-        return JSON.stringify(rows);
-      }
-      case 'lookup_card': {
-        const row = await resolveCard(db, String(input.name ?? ''), fetcher);
-        if (!row) return `No card found for "${input.name}".`;
-        const card = toCardData(row);
-        return JSON.stringify({
-          name: card.name,
-          manaCost: card.manaCost,
-          manaValue: card.manaValue,
-          colors: card.colors,
-          typeLine: card.typeLine,
-          oracleText: card.oracleText,
-          rarity: card.rarity
-        });
-      }
-      case 'search_scryfall':
-        return JSON.stringify(await search(String(input.query ?? '')));
-      case 'propose_add':
-        proposals.push({ kind: 'add', cards: (input.cards as ProposalCard[]) ?? [] });
-        return 'Proposal recorded; shown to the user for review.';
-      case 'propose_cut':
-        proposals.push({ kind: 'cut', cards: (input.cards as ProposalCard[]) ?? [] });
-        return 'Proposal recorded; shown to the user for review.';
-      case 'propose_package':
-        proposals.push({
-          kind: 'package',
-          theme: String(input.theme ?? ''),
-          cards: (input.cards as ProposalCard[]) ?? []
-        });
-        return 'Package proposal recorded; shown to the user for review.';
-      case 'propose_tags':
-        proposals.push({
-          kind: 'tag',
-          tags: (input.tags as string[]) ?? [],
-          cards: (input.cards as string[]) ?? []
-        });
-        return 'Tag proposal recorded; shown to the user for review.';
-      default:
-        return `Unknown tool: ${name}`;
-    }
+  const env: Record<string, string> = Object.fromEntries(
+    Object.entries(process.env).filter((e): e is [string, string] => typeof e[1] === 'string')
+  );
+  delete env.ANTHROPIC_API_KEY;
+  env.CLAUDE_CODE_OAUTH_TOKEN = deps.token;
+
+  const options: Options = {
+    systemPrompt: buildSystemPrompt(db, cubeId),
+    model: AGENT_MODEL,
+    maxTurns: MAX_TURNS,
+    mcpServers: { cube: createCubeMcpServer(handlers) },
+    allowedTools: [...CUBE_TOOL_NAMES],
+    disallowedTools: [...DISALLOWED_BUILTINS],
+    settingSources: [],
+    env,
+    ...(sessionId ? { resume: sessionId } : {})
   };
 
-  const messages: unknown[] = history.map((m) => ({ role: m.role, content: m.content }));
+  let newSessionId: string | null = sessionId ?? null;
+  let lastText = '';
   let reply = '';
-  for (let i = 0; i < MAX_ITERATIONS; i++) {
-    const response = await callModel(deps.apiKey, {
-      model: AGENT_MODEL,
-      max_tokens: 2000,
-      system: buildSystemPrompt(db, cubeId),
-      tools: TOOLS,
-      messages
-    });
-    const textBlocks = response.content.filter((b) => b.type === 'text' && b.text);
-    reply = textBlocks.map((b) => b.text).join('\n');
-    if (response.stop_reason !== 'tool_use') break;
-    messages.push({ role: 'assistant', content: response.content });
-    const toolUses = response.content.filter((b) => b.type === 'tool_use');
-    const results = [];
-    for (const use of toolUses) {
-      results.push({
-        type: 'tool_result',
-        tool_use_id: use.id,
-        content: await runTool(use.name ?? '', use.input ?? {})
-      });
+
+  for await (const m of runQuery({ prompt: message, options })) {
+    if (m.type === 'system' && m.subtype === 'init') {
+      newSessionId = m.session_id;
+    } else if (m.type === 'assistant') {
+      const text = m.message.content
+        .flatMap((b) => (b.type === 'text' ? [b.text] : []))
+        .join('\n');
+      if (text) lastText = text;
+    } else if (m.type === 'result') {
+      if (m.subtype === 'success') {
+        reply = m.result;
+      } else if (lastText) {
+        reply = lastText;
+      } else {
+        throw new Error(`agent failed: ${m.subtype}`);
+      }
     }
-    messages.push({ role: 'user', content: results });
   }
-  return { reply, proposals };
+
+  return { reply, proposals, sessionId: newSessionId };
 }
