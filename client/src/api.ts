@@ -3,7 +3,6 @@ import type {
   Board,
   CardData,
   ChangelogEntry,
-  ChatMessage,
   Cube,
   CubeCard,
   Deck,
@@ -93,11 +92,14 @@ export const updateDeck = (
   deckId: number,
   patch: { name?: string; main?: string[]; side?: string[]; lands?: DeckLands }
 ) => req<Deck>(`/api/decks/${deckId}`, { method: 'PATCH', body: JSON.stringify(patch) });
-export const getAgentSettings = () => req<{ hasKey: boolean }>('/api/settings/agent');
-export const setAgentKey = (apiKey: string) =>
-  req<{ hasKey: boolean }>('/api/settings/agent', { method: 'PUT', body: JSON.stringify({ apiKey }) });
-export const agentChat = (cubeId: number, messages: ChatMessage[]) =>
-  req<{ reply: string; proposals: AgentProposal[] }>(`/api/cubes/${cubeId}/agent`, {
-    method: 'POST',
-    body: JSON.stringify({ messages })
+export const getAgentSettings = () => req<{ hasToken: boolean }>('/api/settings/agent');
+export const setAgentToken = (token: string) =>
+  req<{ hasToken: boolean }>('/api/settings/agent', {
+    method: 'PUT',
+    body: JSON.stringify({ token })
   });
+export const agentChat = (cubeId: number, message: string, sessionId?: string | null) =>
+  req<{ reply: string; proposals: AgentProposal[]; sessionId: string | null }>(
+    `/api/cubes/${cubeId}/agent`,
+    { method: 'POST', body: JSON.stringify({ message, sessionId: sessionId ?? undefined }) }
+  );

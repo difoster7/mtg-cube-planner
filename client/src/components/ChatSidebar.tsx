@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { AgentProposal, ChatMessage } from '@cube/shared';
-import { agentChat, getAgentSettings, setAgentKey } from '../api';
+import { agentChat, getAgentSettings, setAgentToken } from '../api';
 import { agentBus } from '../agentBus';
 
 interface ProposalItem {
@@ -77,6 +77,7 @@ export function ChatSidebar({
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [proposals, setProposals] = useState<ProposalItem[]>([]);
   const [keyInput, setKeyInput] = useState('');
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -98,14 +99,15 @@ export function ChatSidebar({
     bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
   }, [history, proposals]);
 
-  const saveKey = useMutation({
-    mutationFn: (key: string) => setAgentKey(key),
+  const saveToken = useMutation({
+    mutationFn: (token: string) => setAgentToken(token),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['agent-settings'] })
   });
 
   const send = useMutation({
-    mutationFn: (messages: ChatMessage[]) => agentChat(cubeId, messages),
+    mutationFn: (message: string) => agentChat(cubeId, message, sessionId),
     onSuccess: (result) => {
+      setSessionId(result.sessionId);
       setHistory((h) => [...h, { role: 'assistant', content: result.reply }]);
       setProposals((p) => [
         ...p,
@@ -117,10 +119,9 @@ export function ChatSidebar({
   const submit = () => {
     const content = input.trim();
     if (!content || send.isPending) return;
-    const next: ChatMessage[] = [...history, { role: 'user', content }];
-    setHistory(next);
+    setHistory((h) => [...h, { role: 'user', content }]);
     setInput('');
-    send.mutate(next);
+    send.mutate(content);
   };
 
   const resolve = async (index: number, accept: boolean) => {
@@ -157,29 +158,30 @@ export function ChatSidebar({
         </button>
       </div>
 
-      {agentSettings && !agentSettings.hasKey ? (
+      {agentSettings && !agentSettings.hasToken ? (
         <form
           className="space-y-2 p-4 text-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            if (keyInput.trim()) saveKey.mutate(keyInput.trim());
+            if (keyInput.trim()) saveToken.mutate(keyInput.trim());
           }}
         >
           <p>
-            Enter your Anthropic API key. It is stored on the local server and never sent to the
-            browser again.
+            Run <code>claude setup-token</code> in a terminal (requires Claude Code and a Pro/Max
+            subscription), then paste the token here. It is stored on the local server and never
+            sent to the browser again.
           </p>
           <input
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
             type="password"
-            placeholder="sk-ant-…"
+            placeholder="sk-ant-oat…"
             className="w-full rounded border px-2 py-1"
           />
           <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-white">
-            Save key
+            Save token
           </button>
-          {saveKey.isError && <p className="text-red-600">{saveKey.error.message}</p>}
+          {saveToken.isError && <p className="text-red-600">{saveToken.error.message}</p>}
         </form>
       ) : (
         <>
