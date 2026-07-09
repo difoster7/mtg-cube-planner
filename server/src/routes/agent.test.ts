@@ -12,6 +12,16 @@ const json = (body: unknown, method = 'POST') => ({
 
 const msg = (m: Record<string, unknown>) => m as unknown as SDKMessage;
 
+function parseSSE(text: string): { event: string; data: Record<string, unknown> }[] {
+  return text
+    .split(/\n\n/)
+    .filter((frame) => frame.includes('data:'))
+    .map((frame) => ({
+      event: /event: (.+)/.exec(frame)?.[1] ?? 'message',
+      data: JSON.parse(/data: (.+)/.exec(frame)![1]) as Record<string, unknown>
+    }));
+}
+
 function successQuery(reply: string, sessionId = 'sess-1'): AgentDeps['runQuery'] {
   return () =>
     (async function* () {
@@ -54,19 +64,56 @@ describe('agent route', () => {
     expect((await res.json()).error).toMatch(/message/i);
   });
 
-  it('runs a turn and returns reply, proposals, and sessionId', async () => {
+  it('streams a turn as SSE ending with a done frame', async () => {
     const { app } = setup(successQuery('Consider more removal.', 'sess-42'));
     const cubeId = await seed(app);
     const res = await app.request(`/api/cubes/${cubeId}/agent`, json({ message: 'advice?' }));
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      reply: 'Consider more removal.',
-      proposals: [],
-      sessionId: 'sess-42'
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const frames = parseSSE(await res.text());
+    expect(frames.at(-1)).toEqual({
+      event: 'done',
+      data: { reply: 'Consider more removal.', proposals: [], sessionId: 'sess-42' }
     });
   });
 
-  it('502s with an error payload when the query fails', async () => {
+  it('forwards stream events as SSE frames before done', async () => {
+    const streaming: AgentDeps['runQuery'] = () =>
+      (async function* () {
+        yield msg({ type: 'system', subtype: 'init', session_id: 's1' });
+        yield msg({
+          type: 'stream_event',
+          event: {
+            type: 'content_block_start',
+            index: 0,
+            content_block: { type: 'tool_use', id: 't1', name: 'mcp__cube__get_cube', input: {} }
+          }
+        });
+        yield msg({
+          type: 'stream_event',
+          event: {
+            type: 'content_block_delta',
+            index: 1,
+            delta: { type: 'text_delta', text: 'Hello' }
+          }
+        });
+        yield msg({ type: 'result', subtype: 'success', result: 'Hello there.' });
+      })();
+    const { app } = setup(streaming);
+    const cubeId = await seed(app);
+    const res = await app.request(`/api/cubes/${cubeId}/agent`, json({ message: 'hi' }));
+    const frames = parseSSE(await res.text());
+    expect(frames).toEqual([
+      { event: 'tool', data: { type: 'tool', name: 'mcp__cube__get_cube' } },
+      { event: 'text', data: { type: 'text', text: 'Hello' } },
+      {
+        event: 'done',
+        data: { reply: 'Hello there.', proposals: [], sessionId: 's1' }
+      }
+    ]);
+  });
+
+  it('reports query failure as an in-band error frame', async () => {
     const failing: AgentDeps['runQuery'] = () =>
       (async function* () {
         throw new Error('Claude usage limit reached');
@@ -75,8 +122,10 @@ describe('agent route', () => {
     const { app } = setup(failing);
     const cubeId = await seed(app);
     const res = await app.request(`/api/cubes/${cubeId}/agent`, json({ message: 'hi' }));
-    expect(res.status).toBe(502);
-    expect((await res.json()).error).toMatch(/usage limit/i);
+    expect(res.status).toBe(200);
+    const frames = parseSSE(await res.text());
+    expect(frames.at(-1)?.event).toBe('error');
+    expect(String((frames.at(-1)?.data as { error: string }).error)).toMatch(/usage limit/i);
   });
 
   it('404s on unknown cube', async () => {

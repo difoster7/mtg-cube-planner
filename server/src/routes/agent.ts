@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import { runAgentTurn, type AgentDeps } from '../agent/agent';
 import type { Db } from '../db/index';
 import { cubes } from '../db/schema';
@@ -26,17 +27,26 @@ export function agentRoutes(
     const body = await c.req.json<{ message?: string; sessionId?: string }>();
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     if (!message) return c.json({ error: 'message is required' }, 400);
-    try {
-      const result = await runAgentTurn(db, cubeId, message, body.sessionId, {
-        token,
-        runQuery: deps.runQuery,
-        fetcher: deps.fetcher,
-        search: deps.search
-      });
-      return c.json(result);
-    } catch (err) {
-      return c.json({ error: err instanceof Error ? err.message : 'agent error' }, 502);
-    }
+
+    return streamSSE(c, async (stream) => {
+      let chain = Promise.resolve();
+      const emit = (event: string, data: unknown) => {
+        chain = chain.then(() => stream.writeSSE({ event, data: JSON.stringify(data) }));
+        return chain;
+      };
+      try {
+        const result = await runAgentTurn(db, cubeId, message, body.sessionId, {
+          token,
+          runQuery: deps.runQuery,
+          fetcher: deps.fetcher,
+          search: deps.search,
+          onEvent: (e) => void emit(e.type, e)
+        });
+        await emit('done', result);
+      } catch (err) {
+        await emit('error', { error: err instanceof Error ? err.message : 'agent error' });
+      }
+    });
   });
 
   return app;

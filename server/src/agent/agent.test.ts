@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { createDb } from '../db/index';
 import { cards, cubeCards, cubes } from '../db/schema';
-import { runAgentTurn, type RunQuery } from './agent';
+import { runAgentTurn, type AgentStreamEvent, type RunQuery } from './agent';
 
 function seedDb() {
   const db = createDb(':memory:');
@@ -110,5 +110,50 @@ describe('runAgentTurn', () => {
     await expect(
       runAgentTurn(db, cubeId, 'hi', undefined, { token: 'tok', runQuery })
     ).rejects.toThrow(/error_during_execution/);
+  });
+
+  it('emits stream events for thinking, tool use, and text', async () => {
+    const { db, cubeId } = seedDb();
+    const streamEvent = (event: Record<string, unknown>) =>
+      msg({ type: 'stream_event', event });
+    const { runQuery, calls } = fakeQuery(
+      init('s5'),
+      streamEvent({
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'thinking', thinking: '' }
+      }),
+      streamEvent({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: 'Let me check the cube.' }
+      }),
+      streamEvent({
+        type: 'content_block_start',
+        index: 1,
+        content_block: { type: 'tool_use', id: 't1', name: 'mcp__cube__get_cube', input: {} }
+      }),
+      streamEvent({
+        type: 'content_block_delta',
+        index: 2,
+        delta: { type: 'text_delta', text: 'Your cube has' }
+      }),
+      success('Your cube has 1 card.')
+    );
+
+    const events: AgentStreamEvent[] = [];
+    const result = await runAgentTurn(db, cubeId, 'hi', undefined, {
+      token: 'tok',
+      runQuery,
+      onEvent: (e) => events.push(e)
+    });
+
+    expect(events).toEqual([
+      { type: 'thinking', text: 'Let me check the cube.' },
+      { type: 'tool', name: 'mcp__cube__get_cube' },
+      { type: 'text', text: 'Your cube has' }
+    ]);
+    expect(result.reply).toBe('Your cube has 1 card.');
+    expect(calls[0].options.includePartialMessages).toBe(true);
   });
 });

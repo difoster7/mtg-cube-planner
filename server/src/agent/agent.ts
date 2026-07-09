@@ -28,9 +28,15 @@ const DISALLOWED_BUILTINS = [
 
 export type RunQuery = (args: { prompt: string; options: Options }) => AsyncIterable<SDKMessage>;
 
+export type AgentStreamEvent =
+  | { type: 'thinking'; text: string }
+  | { type: 'text'; text: string }
+  | { type: 'tool'; name: string };
+
 export interface AgentDeps extends ToolDeps {
   token: string;
   runQuery?: RunQuery;
+  onEvent?: (event: AgentStreamEvent) => void;
 }
 
 export interface AgentTurnResult {
@@ -90,6 +96,7 @@ export async function runAgentTurn(
     allowedTools: [...CUBE_TOOL_NAMES],
     disallowedTools: [...DISALLOWED_BUILTINS],
     settingSources: [],
+    includePartialMessages: true,
     env,
     ...(sessionId ? { resume: sessionId } : {})
   };
@@ -113,6 +120,17 @@ export async function runAgentTurn(
         reply = lastText;
       } else {
         throw new Error(`agent failed: ${m.subtype}`);
+      }
+    } else if (m.type === 'stream_event') {
+      const ev = m.event;
+      if (ev.type === 'content_block_start' && ev.content_block.type === 'tool_use') {
+        deps.onEvent?.({ type: 'tool', name: ev.content_block.name });
+      } else if (ev.type === 'content_block_delta') {
+        if (ev.delta.type === 'text_delta') {
+          deps.onEvent?.({ type: 'text', text: ev.delta.text });
+        } else if (ev.delta.type === 'thinking_delta') {
+          deps.onEvent?.({ type: 'thinking', text: ev.delta.thinking });
+        }
       }
     }
   }
