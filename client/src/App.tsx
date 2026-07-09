@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { Route, Routes, useMatch } from 'react-router-dom';
 import { listCubeCards } from './api';
+import { AppShell } from './components/AppShell';
 import { ChatSidebar } from './components/ChatSidebar';
 import { useProposalActions } from './hooks/useProposalActions';
 import { AnalysisPage } from './pages/AnalysisPage';
@@ -19,7 +20,7 @@ export default function App() {
   const cubeExact = useMatch('/cubes/:id');
   const cubeId = Number(cubeMatch?.params.id ?? cubeExact?.params.id ?? NaN);
   return (
-    <div className="mx-auto max-w-[96rem] p-6">
+    <AppShell>
       <Routes>
         <Route path="/" element={<CubeListPage />} />
         <Route path="/cubes/:id" element={<CubePage />} />
@@ -32,7 +33,7 @@ export default function App() {
         <Route path="/decks/:id" element={<DeckPage />} />
       </Routes>
       {!Number.isNaN(cubeId) && <CubeAgent key={cubeId} cubeId={cubeId} />}
-    </div>
+    </AppShell>
   );
 }
 
