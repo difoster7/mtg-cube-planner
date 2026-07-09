@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { diffChangelog, versionsIn, type ChangelogEntry, type DiffLine } from '@cube/shared';
 import { createVersion, listChangelog, revertTo } from '../api';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
 
 function describe(entry: ChangelogEntry): string {
   const ev = entry.event;
@@ -69,10 +72,7 @@ export function HistoryPage() {
   return (
     <div>
       <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">History</h1>
-        <Link to={`/cubes/${cubeId}`} className="text-sm text-blue-700 underline">
-          Back to cube
-        </Link>
+        <h1 className="text-2xl font-bold tracking-tight">History</h1>
       </div>
 
       <form
@@ -86,41 +86,35 @@ export function HistoryPage() {
           }
         }}
       >
-        <input
+        <Input
           value={versionName}
           onChange={(e) => setVersionName(e.target.value)}
           placeholder="Version name (e.g. v1)"
-          className="rounded border px-2 py-1 text-sm"
         />
-        <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-sm text-white">
+        <Button type="submit" variant="primary">
           Save version
-        </button>
+        </Button>
       </form>
 
       <div className="mb-6">
-        <h2 className="mb-2 text-sm font-semibold">Compare</h2>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">Compare</h2>
         <div className="flex items-center gap-2 text-sm">
-          <label className="flex items-center gap-1">
+          <label className="flex items-center gap-1.5 text-ink-muted">
             From
-            <select
-              value={fromId}
-              onChange={(e) => setFromId(Number(e.target.value))}
-              className="rounded border px-1 py-0.5"
-            >
+            <Select value={fromId} onChange={(e) => setFromId(Number(e.target.value))}>
               <option value={0}>Start</option>
               {versions.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
-          <label className="flex items-center gap-1">
+          <label className="flex items-center gap-1.5 text-ink-muted">
             To
-            <select
+            <Select
               value={toId ?? ''}
               onChange={(e) => setToId(e.target.value === '' ? undefined : Number(e.target.value))}
-              className="rounded border px-1 py-0.5"
             >
               {versions.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -128,18 +122,18 @@ export function HistoryPage() {
                 </option>
               ))}
               <option value="">Now</option>
-            </select>
+            </Select>
           </label>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-4 text-sm">
-          <DiffColumn title="Added" lines={diff.added} color="text-green-700" />
-          <DiffColumn title="Cut" lines={diff.cut} color="text-red-700" />
+          <DiffColumn title="Added" lines={diff.added} color="text-emerald-400" />
+          <DiffColumn title="Cut" lines={diff.cut} color="text-red-400" />
         </div>
       </div>
 
-      <h2 className="mb-2 text-sm font-semibold">Timeline</h2>
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">Timeline</h2>
       {(entries ?? []).length === 0 && (
-        <p className="text-sm text-gray-600">No changes recorded yet.</p>
+        <p className="text-sm text-ink-muted">No changes recorded yet.</p>
       )}
       <ul className="space-y-1 text-sm">
         {[...(entries ?? [])].reverse().map((entry) => {
@@ -148,19 +142,19 @@ export function HistoryPage() {
             <li
               key={entry.id}
               className={`flex items-center justify-between rounded px-2 py-1 ${
-                ev.kind === 'version' ? 'bg-blue-50 font-semibold' : ''
+                ev.kind === 'version' ? 'bg-raised/70 font-semibold' : ''
               }`}
             >
               <span>{describe(entry)}</span>
               <span className="flex items-center gap-3">
-                <span className="text-xs font-normal text-gray-500">{entry.createdAt}</span>
+                <span className="text-xs font-normal text-ink-muted">{entry.createdAt}</span>
                 {ev.kind === 'version' && (
                   <button
                     type="button"
                     onClick={() => {
                       if (window.confirm(`Revert cube to "${ev.name}"?`)) revert.mutate(entry.id);
                     }}
-                    className="text-xs text-blue-700 underline"
+                    className="text-xs font-medium text-accent hover:underline"
                   >
                     Revert to here
                   </button>

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   archetypeCoverage,
   colorBalance,
@@ -19,6 +19,7 @@ import {
   type CardData
 } from '@cube/shared';
 import { listChangelog, listCubeCards, listDrafts, resolveCards } from '../api';
+import { Select } from '../components/ui/Select';
 
 const CAT_LABEL: Record<string, string> = {
   W: 'White',
@@ -46,9 +47,9 @@ function CurveBars({ counts }: { counts: number[] }) {
     <div className="flex h-28 items-end gap-1">
       {counts.map((count, mv) => (
         <div key={mv} className="flex h-full w-9 flex-col items-center justify-end">
-          <span className="text-xs text-gray-600">{count || ''}</span>
-          <div className="w-full rounded-t bg-blue-500" style={{ height: `${(count / max) * 75}%` }} />
-          <span className="text-xs text-gray-500">{mv === 7 ? '7+' : mv}</span>
+          <span className="text-xs text-ink-muted">{count || ''}</span>
+          <div className="w-full rounded-t bg-accent" style={{ height: `${(count / max) * 75}%` }} />
+          <span className="text-xs text-ink-muted">{mv === 7 ? '7+' : mv}</span>
         </div>
       ))}
     </div>
@@ -57,8 +58,8 @@ function CurveBars({ counts }: { counts: number[] }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mb-6">
-      <h2 className="mb-2 text-sm font-semibold">{title}</h2>
+    <section className="mb-6 rounded-xl border border-edge bg-surface p-4">
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">{title}</h2>
       {children}
     </section>
   );
@@ -150,16 +151,15 @@ export function AnalysisPage() {
   return (
     <div>
       <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">Analysis</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Analysis</h1>
         <div className="flex items-baseline gap-4">
-          <label className="flex items-center gap-1 text-sm">
+          <label className="flex items-center gap-1.5 text-sm text-ink-muted">
             As of
-            <select
+            <Select
               value={versionId ?? ''}
               onChange={(e) =>
                 setVersionId(e.target.value === '' ? undefined : Number(e.target.value))
               }
-              className="rounded border px-1 py-0.5"
             >
               <option value="">Now</option>
               {versions.map((v) => (
@@ -167,12 +167,9 @@ export function AnalysisPage() {
                   {v.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
-          <span className="text-sm text-gray-600">{total} cards</span>
-          <Link to={`/cubes/${cubeId}`} className="text-sm text-blue-700 underline">
-            Back to cube
-          </Link>
+          <span className="text-sm text-ink-muted">{total} cards</span>
         </div>
       </div>
 
@@ -184,7 +181,7 @@ export function AnalysisPage() {
               <tr key={cat}>
                 <td className="pr-2 font-semibold">{CAT_LABEL[cat]}</td>
                 {counts.map((c, mv) => (
-                  <td key={mv} className="w-8 text-center text-gray-600">
+                  <td key={mv} className="w-8 text-center text-ink-muted">
                     {c || '·'}
                   </td>
                 ))}
@@ -230,13 +227,13 @@ export function AnalysisPage() {
       </Section>
 
       <Section title="Archetype coverage">
-        {coverage.length === 0 && <p className="text-sm text-gray-600">No tags yet.</p>}
+        {coverage.length === 0 && <p className="text-sm text-ink-muted">No tags yet.</p>}
         <div className="flex flex-wrap gap-1 text-sm">
           {coverage.map(({ name, count, starved }) => (
             <span
               key={name}
               className={`rounded-full border px-2 py-0.5 ${
-                starved ? 'border-red-400 text-red-700' : 'border-gray-300 text-gray-800'
+                starved ? 'border-red-400/60 text-red-400' : 'border-edge text-ink'
               }`}
               title={starved ? 'Starved archetype' : undefined}
             >
@@ -254,7 +251,7 @@ export function AnalysisPage() {
           </thead>
           <tbody>
             {pairs.map(({ pair, exact, playable }) => (
-              <tr key={pair} className={exact === 0 ? 'text-red-700' : ''}>
+              <tr key={pair} className={exact === 0 ? 'text-red-400' : ''}>
                 <td className="pr-3 font-semibold">{pair}</td>
                 <td className="pr-3">{exact}</td>
                 <td>{playable}</td>
@@ -274,7 +271,7 @@ export function AnalysisPage() {
           <li>
             {untagged.length} untagged
             {untagged.length > 0 && (
-              <span className="text-gray-600">
+              <span className="text-ink-muted">
                 {' '}
                 — {untagged.slice(0, 10).join(', ')}
                 {untagged.length > 10 ? '…' : ''}
@@ -284,7 +281,7 @@ export function AnalysisPage() {
           <li>
             Mana fixing: {fixing.count} / {fixing.recommended} recommended
             {fixing.names.length > 0 && (
-              <span className="text-gray-600"> — {fixing.names.slice(0, 10).join(', ')}</span>
+              <span className="text-ink-muted"> — {fixing.names.slice(0, 10).join(', ')}</span>
             )}
           </li>
         </ul>
@@ -292,7 +289,7 @@ export function AnalysisPage() {
 
       <Section title="Draft stats">
         {pickStats.length === 0 ? (
-          <p className="text-sm text-gray-600">No completed drafts yet.</p>
+          <p className="text-sm text-ink-muted">No completed drafts yet.</p>
         ) : (
           <table className="text-sm">
             <thead>

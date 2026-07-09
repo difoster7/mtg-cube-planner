@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   diffChangelog,
   matchesFilter,
@@ -9,6 +9,9 @@ import {
   type CubeCard
 } from '@cube/shared';
 import { listChangelog, listCubeCards } from '../api';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Select } from '../components/ui/Select';
 import { downloadBlob } from '../download';
 
 async function fetchProxyPdf(cubeId: number, scryfallIds: string[]): Promise<Blob> {
@@ -83,25 +86,21 @@ export function PrintPage() {
   return (
     <div>
       <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">Print proxies</h1>
-        <Link to={`/cubes/${cubeId}`} className="text-sm text-blue-700 underline">
-          Back to cube
-        </Link>
+        <h1 className="text-2xl font-bold tracking-tight">Print proxies</h1>
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-        <input
+        <Input
           value={filterText}
           onChange={(e) => setFilterText(e.target.value)}
           placeholder="Filter: t:creature c:w tag:new"
-          className="w-64 rounded border px-2 py-1"
+          className="w-64"
         />
-        <label className="flex items-center gap-1">
+        <label className="flex items-center gap-1.5 text-ink-muted">
           Added since
-          <select
+          <Select
             value={sinceId ?? ''}
             onChange={(e) => setSinceId(e.target.value === '' ? undefined : Number(e.target.value))}
-            className="rounded border px-1 py-0.5"
           >
             <option value="">(any time)</option>
             {versions.map((v) => (
@@ -109,35 +108,27 @@ export function PrintPage() {
                 {v.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <span className="text-gray-600">
+        <span className="text-ink-muted">
           {selectedRows.length} of {candidates.length} selected
         </span>
-        <button
-          type="button"
-          onClick={() => setDeselected(new Set())}
-          className="text-blue-700 underline"
-        >
+        <Button variant="ghost" onClick={() => setDeselected(new Set())}>
           All
-        </button>
-        <button
-          type="button"
-          onClick={() => setDeselected(new Set(candidates.map((r) => r.id)))}
-          className="text-blue-700 underline"
-        >
+        </Button>
+        <Button variant="ghost" onClick={() => setDeselected(new Set(candidates.map((r) => r.id)))}>
           None
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="primary"
+          className="px-4"
           onClick={generate}
           disabled={!selectedRows.length || busy}
-          className="rounded bg-blue-600 px-4 py-1 text-white disabled:opacity-50"
         >
           {busy ? 'Generating…' : 'Generate PDF'}
-        </button>
+        </Button>
       </div>
-      {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mb-2 text-sm text-red-400">{error}</p>}
 
       <ul className="columns-2 text-sm sm:columns-3">
         {candidates.map((row) => (
@@ -147,6 +138,7 @@ export function PrintPage() {
                 type="checkbox"
                 checked={!deselected.has(row.id)}
                 onChange={() => toggle(row.id)}
+                className="accent-amber-400"
               />
               {row.card.name}
             </label>

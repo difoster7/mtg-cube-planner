@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { parseImport, type CardData } from '@cube/shared';
 import { importCards, resolveCards } from '../api';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 
 type Resolution = { resolved: Record<string, CardData>; unresolved: string[] };
 
@@ -47,10 +49,7 @@ export function ImportPage() {
   return (
     <div>
       <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">Import cards</h1>
-        <Link to={`/cubes/${cubeId}`} className="text-sm text-blue-700 underline">
-          Back to cube
-        </Link>
+        <h1 className="text-2xl font-bold tracking-tight">Import cards</h1>
       </div>
       <textarea
         value={text}
@@ -61,39 +60,37 @@ export function ImportPage() {
         rows={10}
         aria-label="Card list"
         placeholder={'Paste a list:\n2x Lightning Bolt\nAncestral Recall (lea)\n…or CubeCobra CSV / MTGO .dek'}
-        className="w-full rounded border p-2 font-mono text-sm"
+        className="w-full rounded-lg border border-edge bg-surface p-3 font-mono text-sm text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
       />
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <button
-          type="button"
+        <Button
+          variant="primary"
           onClick={() => preview.mutate()}
           disabled={!entries.length || preview.isPending}
-          className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
         >
           {preview.isPending ? 'Resolving…' : `Preview (${entries.length})`}
-        </button>
-        <label className="flex items-center gap-1 text-sm">
+        </Button>
+        <label className="flex items-center gap-1.5 text-sm text-ink-muted">
           Tags for all:
-          <input
+          <Input
             value={tagsText}
             onChange={(e) => setTagsText(e.target.value)}
             placeholder="theme, package"
-            className="rounded border px-2 py-1 text-sm"
           />
         </label>
       </div>
-      {preview.isError && <p className="mt-2 text-sm text-red-600">{preview.error.message}</p>}
+      {preview.isError && <p className="mt-2 text-sm text-red-400">{preview.error.message}</p>}
       {resolution && (
         <div className="mt-4">
           {resolution.unresolved.length > 0 && (
-            <p className="mb-2 text-sm text-red-600">
+            <p className="mb-2 text-sm text-red-400">
               {resolution.unresolved.length} not found: {resolution.unresolved.join(', ')} — fix
               the list and preview again.
             </p>
           )}
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b text-left">
+              <tr className="border-b border-edge text-left text-xs uppercase tracking-wider text-ink-muted">
                 <th className="py-1">Card</th>
                 <th>Count</th>
                 <th>Board</th>
@@ -105,16 +102,16 @@ export function ImportPage() {
               {entries.map((entry, i) => {
                 const hit = resolution.resolved[entry.name];
                 return (
-                  <tr key={`${entry.name}-${i}`} className="border-b">
+                  <tr key={`${entry.name}-${i}`} className="border-b border-edge/60">
                     <td className="py-1">{hit?.name ?? entry.name}</td>
                     <td>{entry.count}</td>
                     <td>{entry.maybeboard ? 'maybe' : 'main'}</td>
                     <td>{entry.tags.join(', ')}</td>
                     <td>
                       {hit ? (
-                        <span className="text-green-700">ok</span>
+                        <span className="text-emerald-400">ok</span>
                       ) : (
-                        <span className="text-red-600">not found</span>
+                        <span className="text-red-400">not found</span>
                       )}
                     </td>
                   </tr>
@@ -122,18 +119,18 @@ export function ImportPage() {
               })}
             </tbody>
           </table>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            className="mt-3"
             onClick={() => doImport.mutate()}
             disabled={!resolvedEntries.length || doImport.isPending}
-            className="mt-3 rounded bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
           >
             {doImport.isPending
               ? 'Importing…'
               : `Import ${resolvedEntries.length} entr${resolvedEntries.length === 1 ? 'y' : 'ies'}`}
-          </button>
+          </Button>
           {doImport.isError && (
-            <p className="mt-1 text-sm text-red-600">{doImport.error.message}</p>
+            <p className="mt-1 text-sm text-red-400">{doImport.error.message}</p>
           )}
         </div>
       )}
