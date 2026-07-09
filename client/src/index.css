@@ -1,5 +1,21 @@
 @import "tailwindcss";
 
+@theme {
+  --color-base: #0b0f17;
+  --color-surface: #121826;
+  --color-raised: #1c2534;
+  --color-edge: #2a3648;
+  --color-ink: #e2e8f0;
+  --color-ink-muted: #8fa0b5;
+  --color-accent: #fbbf24;
+}
+
 html {
   font-size: 17px;
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-base);
+  color: var(--color-ink);
 }
