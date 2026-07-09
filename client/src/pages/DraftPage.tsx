@@ -10,6 +10,8 @@ import {
   type DraftState
 } from '@cube/shared';
 import { createDeck, getDraft, listCubeCards, listDecks, updateDraft } from '../api';
+import { Button } from '../components/ui/Button';
+import { Select } from '../components/ui/Select';
 
 function PackGrid({
   cardIds,
@@ -25,15 +27,15 @@ function PackGrid({
       {cardIds.map((id) => {
         const card = cardsById.get(id);
         return (
-          <button key={id} type="button" onClick={() => onPick(id)} title={card?.name ?? id}>
+          <button key={id} type="button" onClick={() => onPick(id)} className="group" title={card?.name ?? id}>
             {card?.imageNormal ? (
               <img
                 src={card.imageNormal}
                 alt={card.name}
-                className="w-full rounded-xl hover:ring-2 hover:ring-blue-500"
+                className="w-full rounded-xl transition duration-150 group-hover:scale-[1.02] group-hover:shadow-lg group-hover:shadow-black/50 group-hover:ring-2 group-hover:ring-accent"
               />
             ) : (
-              <span className="flex aspect-[63/88] w-full items-center justify-center rounded-xl border p-2 text-center text-xs hover:ring-2 hover:ring-blue-500">
+              <span className="flex aspect-[63/88] w-full items-center justify-center rounded-xl border border-edge bg-surface p-2 text-center text-xs text-ink-muted group-hover:ring-2 group-hover:ring-accent">
                 {card?.name ?? id}
               </span>
             )}
@@ -66,7 +68,7 @@ function PoolPanel({ cardIds, cardsById }: { cardIds: string[]; cardsById: Map<s
   }
   const order = ['W', 'U', 'B', 'R', 'G', 'multi', 'colorless'];
   return (
-    <aside className="w-56 shrink-0 text-sm">
+    <aside className="w-64 shrink-0 self-start rounded-xl border border-edge bg-surface p-4 text-sm">
       <h2 className="mb-2 font-semibold">Your picks ({cardIds.length})</h2>
       {order
         .filter((key) => groups.has(key))
@@ -76,13 +78,13 @@ function PoolPanel({ cardIds, cardsById }: { cardIds: string[]; cardsById: Map<s
             .sort((a, b) => a.manaValue - b.manaValue || a.name.localeCompare(b.name));
           return (
             <div key={key} className="mb-2">
-              <h3 className="text-xs font-semibold text-gray-600">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 {COLOR_LABELS[key]} ({list.length})
               </h3>
               <ul>
                 {list.map((card, i) => (
                   <li key={`${card.scryfallId}-${i}`}>
-                    {card.name} <span className="text-gray-400">({card.manaValue})</span>
+                    {card.name} <span className="text-ink-muted/70">({card.manaValue})</span>
                   </li>
                 ))}
               </ul>
@@ -141,7 +143,7 @@ export function DraftPage() {
     persist.mutate(next);
   };
 
-  if (!state) return <p className="text-sm text-gray-600">Loading…</p>;
+  if (!state) return <p className="text-sm text-ink-muted">Loading…</p>;
 
   const name = (id: string) => cardsById.get(id)?.name ?? id;
   const userPicksThisRound = state.history.filter(
@@ -154,8 +156,8 @@ export function DraftPage() {
   return (
     <div>
       <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">Draft #{draftId}</h1>
-        <Link to={`/cubes/${draft?.cubeId}`} className="text-sm text-blue-700 underline">
+        <h1 className="text-2xl font-bold tracking-tight">Draft #{draftId}</h1>
+        <Link to={`/cubes/${draft?.cubeId}`} className="text-sm font-medium text-accent hover:underline">
           Back to cube
         </Link>
       </div>
@@ -163,7 +165,7 @@ export function DraftPage() {
       {!complete ? (
         <div className="flex gap-6">
           <div className="flex-1">
-            <h2 className="mb-2 text-sm font-semibold">
+            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
               Pack {state.round + 1} · Pick {userPicksThisRound + 1} · {state.hands[0].length} cards
             </h2>
             <PackGrid cardIds={state.hands[0]} cardsById={cardsById} onPick={pick} />
@@ -172,49 +174,49 @@ export function DraftPage() {
         </div>
       ) : (
         <div>
-          <p className="mb-3 text-sm font-semibold text-green-700">
+          <p className="mb-3 text-sm font-semibold text-emerald-400">
             Draft complete — {state.pools[0].length} cards in your pool.
           </p>
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            className="mb-6 px-4"
             onClick={() => (decks?.length ? navigate(`/decks/${decks[0].id}`) : buildDeck.mutate())}
             disabled={buildDeck.isPending}
-            className="mb-6 rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
           >
             Build deck
-          </button>
+          </Button>
 
           <div className="flex gap-6">
             <div className="flex-1">
-              <h2 className="mb-2 text-sm font-semibold">Pick history</h2>
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                Pick history
+              </h2>
               <div className="mb-2 flex gap-2 text-sm">
                 <label className="flex items-center gap-1">
                   Pack
-                  <select
+                  <Select
                     value={reviewRound}
                     onChange={(e) => setReviewRound(Number(e.target.value))}
-                    className="rounded border px-1 py-0.5"
                   >
                     {Array.from({ length: state.config.packsPerPlayer }, (_, i) => (
                       <option key={i} value={i}>
                         {i + 1}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <label className="flex items-center gap-1">
                   Seat
-                  <select
+                  <Select
                     value={reviewSeat}
                     onChange={(e) => setReviewSeat(Number(e.target.value))}
-                    className="rounded border px-1 py-0.5"
                   >
                     {Array.from({ length: state.config.players }, (_, i) => (
                       <option key={i} value={i}>
                         {i === 0 ? 'You' : `Bot ${i}`}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
               </div>
               <ol className="list-decimal pl-6 text-sm">

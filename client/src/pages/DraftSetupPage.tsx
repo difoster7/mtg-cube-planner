@@ -3,6 +3,9 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { advanceBots, createDraft, requiredCubeSize, type DraftConfig } from '@cube/shared';
 import { listCubeCards, listDrafts, saveDraft } from '../api';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
+import { Panel } from '../components/ui/Panel';
 
 function NumField({
   label,
@@ -16,11 +19,11 @@ function NumField({
   return (
     <label className="flex items-center justify-between gap-2 text-sm">
       {label}
-      <input
+      <Input
         type="number"
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-20 rounded border px-2 py-1"
+        className="w-20"
       />
     </label>
   );
@@ -79,45 +82,40 @@ export function DraftSetupPage() {
   return (
     <div>
       <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">Playtest draft</h1>
-        <Link to={`/cubes/${cubeId}`} className="text-sm text-blue-700 underline">
-          Back to cube
-        </Link>
+        <h1 className="text-2xl font-bold tracking-tight">Playtest draft</h1>
       </div>
-      <div className="max-w-xs space-y-2">
+      <Panel className="max-w-sm space-y-3">
         <NumField label="Players" value={players} onChange={setPlayers} />
         <NumField label="Packs per player" value={packsPerPlayer} onChange={setPacksPerPlayer} />
         <NumField label="Cards per pack" value={cardsPerPack} onChange={setCardsPerPack} />
         <NumField label="Picks per round" value={picksPerRound} onChange={setPicksPerRound} />
         <label className="flex items-center justify-between gap-2 text-sm">
           Seed (optional)
-          <input
-            value={seedText}
-            onChange={(e) => setSeedText(e.target.value)}
-            className="w-20 rounded border px-2 py-1"
-          />
+          <Input value={seedText} onChange={(e) => setSeedText(e.target.value)} className="w-20" />
         </label>
-        <p className="text-sm text-gray-600">
+        <p className="text-sm text-ink-muted">
           Needs {required} cards — {mainCards.length} main-board cards available.
         </p>
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          className="px-4"
           onClick={() => start.mutate()}
           disabled={!valid || start.isPending}
-          className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50"
         >
           Start draft
-        </button>
-        {start.isError && <p className="text-sm text-red-600">{start.error.message}</p>}
-      </div>
+        </Button>
+        {start.isError && <p className="text-sm text-red-400">{start.error.message}</p>}
+      </Panel>
 
       {(drafts ?? []).length > 0 && (
         <div className="mt-8">
-          <h2 className="mb-2 text-sm font-semibold">Past drafts</h2>
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Past drafts
+          </h2>
           <ul className="space-y-1 text-sm">
             {(drafts ?? []).map((d) => (
               <li key={d.id}>
-                <Link to={`/drafts/${d.id}`} className="text-blue-700 underline">
+                <Link to={`/drafts/${d.id}`} className="font-medium text-accent hover:underline">
                   Draft #{d.id}
                 </Link>{' '}
                 — {d.status} — {d.createdAt}
