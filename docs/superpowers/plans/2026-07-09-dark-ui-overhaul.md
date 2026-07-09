@@ -13,7 +13,7 @@
 - No new dependencies (spec: "No new dependencies (no shadcn/Radix/fonts)").
 - Root font size stays `17px` (spec: "Root font size stays at the 17px set previously").
 - Behavior unchanged: edit only classNames, small wrapper markup, and swap raw controls for primitives. Never touch handlers, queries, state, or exported logic.
-- Chrome colors come only from the semantic tokens. Allowed literal exceptions: mana-color chips in FilterBar, tag colors (inline style), status colors `text-emerald-400`/`text-red-400` (+ hover shades), `text-slate-950`/`text-emerald-950` on filled buttons, black shadow tints, `bg-amber-300`/`bg-emerald-400` hover states, `accent-amber-400` checkboxes.
+- Chrome colors come only from the semantic tokens. Allowed literal exceptions: mana-color chips in FilterBar, tag colors (inline style), status colors `text-emerald-400`/`text-red-400` (+ hover shades), `text-slate-950`/`text-emerald-950` on filled buttons, black shadow tints, `bg-amber-300`/`bg-emerald-400` hover states, `accent-amber-400` checkboxes, `hover:border-slate-500` on secondary/stepper controls (neutral hover border one step lighter than `edge`).
 - All commands run from repo root. Tests: `npm run test -w client`. Build: `npm run build -w client`.
 - Work happens on the existing `feat/ui-overhaul` branch.
 - Intermediate commits may leave later pages visually stale (dark page behind light controls) — acceptable mid-branch; tests and build must be green at every commit.
