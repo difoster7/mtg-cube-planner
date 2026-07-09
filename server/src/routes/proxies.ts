@@ -32,7 +32,7 @@ export function proxiesRoutes(db: Db, fetchImage: ImageFetcher = defaultImageFet
       }));
     if (!list.length) return c.json({ error: 'no known cards in selection' }, 400);
     const pdf = await buildProxyPdf(list, fetchImage);
-    return c.body(pdf, 200, { 'content-type': 'application/pdf' });
+    return c.body(new Uint8Array(pdf), 200, { 'content-type': 'application/pdf' });
   });
 
   return app;
