@@ -12,6 +12,21 @@ function jsonResponse(body: unknown) {
   });
 }
 
+function sseResponse(frames: { event: string; data: unknown }[]) {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream({
+    start(controller) {
+      for (const frame of frames) {
+        controller.enqueue(
+          encoder.encode(`event: ${frame.event}\ndata: ${JSON.stringify(frame.data)}\n\n`)
+        );
+      }
+      controller.close();
+    }
+  });
+  return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+
 function renderSidebar(onAccept?: (p: AgentProposal) => Promise<void>) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -51,11 +66,16 @@ describe('ChatSidebar', () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
       if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
-        return jsonResponse({
-          reply: 'Try adding Lightning Bolt.',
-          proposals: [{ kind: 'add', cards: [{ name: 'Lightning Bolt', reason: 'efficient' }] }],
-          sessionId: 'session-1'
-        });
+        return sseResponse([
+          {
+            event: 'done',
+            data: {
+              reply: 'Try adding Lightning Bolt.',
+              proposals: [{ kind: 'add', cards: [{ name: 'Lightning Bolt', reason: 'efficient' }] }],
+              sessionId: 'session-1'
+            }
+          }
+        ]);
       }
       return jsonResponse({ error: `unexpected ${url}` });
     });
@@ -83,11 +103,16 @@ describe('ChatSidebar', () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
       if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
-        return jsonResponse({
-          reply: 'ok',
-          proposals: [{ kind: 'add', cards: [{ name: 'Lightning Bolt' }] }],
-          sessionId: null
-        });
+        return sseResponse([
+          {
+            event: 'done',
+            data: {
+              reply: 'ok',
+              proposals: [{ kind: 'add', cards: [{ name: 'Lightning Bolt' }] }],
+              sessionId: null
+            }
+          }
+        ]);
       }
       return jsonResponse({ error: `unexpected ${url}` });
     });
@@ -101,5 +126,67 @@ describe('ChatSidebar', () => {
     await userEvent.click(screen.getByRole('button', { name: /accept/i }));
     await waitFor(() => expect(screen.getByText(/accepted/i)).toBeInTheDocument());
     expect(acceptSpy).toHaveBeenCalledWith({ kind: 'add', cards: [{ name: 'Lightning Bolt' }] });
+  });
+
+  it('keeps proposals inline in the timeline', async () => {
+    let turn = 0;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        turn += 1;
+        if (turn === 1) {
+          return sseResponse([
+            {
+              event: 'done',
+              data: {
+                reply: 'r1',
+                proposals: [{ kind: 'add', cards: [{ name: 'Lightning Bolt' }] }],
+                sessionId: 's1'
+              }
+            }
+          ]);
+        }
+        return sseResponse([
+          { event: 'done', data: { reply: 'r2', proposals: [], sessionId: 's2' } }
+        ]);
+      }
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { container } = renderSidebar();
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+
+    await userEvent.type(input, 'first question{Enter}');
+    await waitFor(() => expect(screen.getByText('r1')).toBeInTheDocument());
+    expect(screen.getByText(/add · 1 card/i)).toBeInTheDocument();
+
+    await userEvent.type(input, 'second question{Enter}');
+    await waitFor(() => expect(screen.getByText('r2')).toBeInTheDocument());
+
+    // DOM order must be: user1, assistant1, proposal card, user2, assistant2 —
+    // i.e. the proposal card stays inline where it was proposed rather than
+    // being pushed to the bottom of the timeline.
+    const pane = container.querySelector('.overflow-y-auto');
+    expect(pane).toBeTruthy();
+    const itemTexts = Array.from(pane!.children)
+      .map((el) => el.textContent ?? '')
+      .filter((text) => text.length > 0);
+
+    expect(itemTexts[0]).toBe('first question');
+    expect(itemTexts[1]).toBe('r1');
+    expect(itemTexts[2]).toContain('Add · 1 card');
+    expect(itemTexts[3]).toBe('second question');
+    expect(itemTexts[4]).toBe('r2');
+
+    const posts = fetchMock.mock.calls.filter(
+      ([u, init]) => u === '/api/cubes/1/agent' && init?.method === 'POST'
+    );
+    expect(posts).toHaveLength(2);
+    expect(JSON.parse(posts[1][1]!.body as string)).toEqual({
+      message: 'second question',
+      sessionId: 's1'
+    });
   });
 });

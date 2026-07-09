@@ -98,8 +98,56 @@ export const setAgentToken = (token: string) =>
     method: 'PUT',
     body: JSON.stringify({ token })
   });
-export const agentChat = (cubeId: number, message: string, sessionId?: string | null) =>
-  req<{ reply: string; proposals: AgentProposal[]; sessionId: string | null }>(
-    `/api/cubes/${cubeId}/agent`,
-    { method: 'POST', body: JSON.stringify({ message, sessionId: sessionId ?? undefined }) }
-  );
+export interface AgentStreamHandlers {
+  onThinking?: (text: string) => void;
+  onText?: (text: string) => void;
+  onTool?: (name: string) => void;
+}
+
+export interface AgentTurnResult {
+  reply: string;
+  proposals: AgentProposal[];
+  sessionId: string | null;
+}
+
+export async function agentChat(
+  cubeId: number,
+  message: string,
+  sessionId: string | null,
+  handlers: AgentStreamHandlers = {}
+): Promise<AgentTurnResult> {
+  const res = await fetch(`/api/cubes/${cubeId}/agent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ message, sessionId: sessionId ?? undefined })
+  });
+  if (!res.ok || !res.body) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(err.error ?? `request failed (${res.status})`);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result: AgentTurnResult | null = null;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (value) buffer += decoder.decode(value, { stream: true });
+    let sep: number;
+    while ((sep = buffer.indexOf('\n\n')) !== -1) {
+      const frame = buffer.slice(0, sep);
+      buffer = buffer.slice(sep + 2);
+      const event = /^event: (.+)$/m.exec(frame)?.[1];
+      const dataLine = /^data: (.+)$/m.exec(frame)?.[1];
+      if (!dataLine) continue;
+      const data = JSON.parse(dataLine);
+      if (event === 'thinking') handlers.onThinking?.(data.text);
+      else if (event === 'text') handlers.onText?.(data.text);
+      else if (event === 'tool') handlers.onTool?.(data.name);
+      else if (event === 'done') result = data as AgentTurnResult;
+      else if (event === 'error') throw new Error(String(data.error ?? 'agent error'));
+    }
+    if (done) break;
+  }
+  if (!result) throw new Error('stream ended without a result');
+  return result;
+}
