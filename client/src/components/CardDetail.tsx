@@ -34,13 +34,13 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
   });
 
   return (
-    <aside className="fixed right-0 top-0 z-10 h-full w-96 overflow-y-auto border-l bg-white p-4 shadow-lg">
+    <aside className="fixed right-0 top-0 z-10 h-full w-96 overflow-y-auto border-l border-edge bg-surface p-4 shadow-xl shadow-black/50">
       <div className="mb-2 flex items-start justify-between gap-2">
         <h2 className="text-lg font-bold">{row.card.name}</h2>
         <button
           type="button"
           onClick={onClose}
-          className="px-2 text-gray-500 hover:text-black"
+          className="px-2 text-ink-muted transition-colors duration-150 hover:text-ink"
           title="Close"
         >
           ✕
@@ -49,12 +49,12 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
       {row.card.imageNormal && (
         <img src={row.card.imageNormal} alt={row.card.name} className="mb-3 w-full rounded-xl" />
       )}
-      <p className="text-sm text-gray-700">
+      <p className="text-sm text-ink-muted">
         {row.card.typeLine}
         {row.card.manaCost && ` · ${row.card.manaCost}`}
       </p>
       <p className="mt-2 whitespace-pre-line text-sm">{row.card.oracleText}</p>
-      {row.card.priceUsd && <p className="mt-2 text-sm text-gray-600">${row.card.priceUsd}</p>}
+      {row.card.priceUsd && <p className="mt-2 text-sm text-ink-muted">${row.card.priceUsd}</p>}
 
       <div className="mt-4 flex gap-2">
         {(['main', 'maybe'] as const).map((board) => (
@@ -62,8 +62,10 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
             key={board}
             type="button"
             onClick={() => patch.mutate({ board })}
-            className={`rounded border px-3 py-1 text-sm capitalize ${
-              row.board === board ? 'border-blue-600 bg-blue-50 font-semibold' : 'border-gray-300'
+            className={`rounded-lg border px-3 py-1 text-sm capitalize transition-colors duration-150 ${
+              row.board === board
+                ? 'border-accent bg-accent/10 font-semibold text-accent'
+                : 'border-edge text-ink-muted hover:text-ink'
             }`}
           >
             {board}
@@ -74,13 +76,13 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
       <button
         type="button"
         onClick={() => agentBus.discuss(`Let's discuss ${row.card.name}.`)}
-        className="mt-2 text-sm text-blue-700 underline"
+        className="mt-2 text-sm font-medium text-accent hover:underline"
       >
         Discuss with agent
       </button>
 
       <div className="mt-4">
-        <h3 className="mb-1 text-sm font-semibold">Tags</h3>
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">Tags</h3>
         <div className="flex flex-wrap gap-1">
           {row.tags.map((tag) => (
             <TagChip key={tag.id} tag={tag} onRemove={() => removeTag.mutate(tag.id)} />
@@ -102,7 +104,7 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
             onChange={(e) => setTagInput(e.target.value)}
             list="tag-options"
             placeholder="Add tag"
-            className="w-full rounded border px-2 py-1 text-sm"
+            className="w-full rounded-lg border border-edge bg-base px-2 py-1 text-sm text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
           />
           <datalist id="tag-options">
             {cubeTags?.map((t) => (
@@ -113,7 +115,7 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
       </div>
 
       <div className="mt-4">
-        <h3 className="mb-1 text-sm font-semibold">Notes</h3>
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">Notes</h3>
         <textarea
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -121,7 +123,7 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
             if (notes !== row.notes) patch.mutate({ notes });
           }}
           rows={3}
-          className="w-full rounded border px-2 py-1 text-sm"
+          className="w-full rounded-lg border border-edge bg-base px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none"
         />
       </div>
     </aside>

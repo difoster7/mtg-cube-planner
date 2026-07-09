@@ -16,7 +16,7 @@ export function CardTable({
   return (
     <table className="w-full text-sm">
       <thead>
-        <tr className="border-b text-left">
+        <tr className="border-b border-edge text-left text-xs uppercase tracking-wider text-ink-muted">
           <th className="py-2">Name</th>
           <th>Cost</th>
           <th>Type</th>
@@ -29,17 +29,17 @@ export function CardTable({
         {groups.map((group) => (
           <Fragment key={group.key}>
             {showHeaders && (
-              <tr className="border-b bg-gray-100">
+              <tr className="border-b border-edge bg-surface">
                 <td colSpan={6} className="py-1.5 font-semibold">
                   {group.key}{' '}
-                  <span className="font-normal text-gray-500">({group.rows.length})</span>
+                  <span className="font-normal text-ink-muted">({group.rows.length})</span>
                 </td>
               </tr>
             )}
             {group.rows.map((row) => (
               <tr
                 key={`${group.key}-${row.id}`}
-                className="cursor-pointer border-b hover:bg-gray-50"
+                className="cursor-pointer border-b border-edge/60 transition-colors duration-150 hover:bg-raised/60"
                 onClick={() => onSelect(row)}
                 onContextMenu={(e) => {
                   e.preventDefault();
@@ -49,7 +49,7 @@ export function CardTable({
                 <td className="py-1.5">
                   {row.card.name}
                   {row.board === 'maybe' && (
-                    <span className="ml-2 rounded bg-amber-100 px-1 text-xs text-amber-800">
+                    <span className="ml-2 rounded bg-accent/15 px-1.5 text-xs text-accent">
                       maybe
                     </span>
                   )}
@@ -71,7 +71,7 @@ export function CardTable({
                       e.stopPropagation();
                       onRemove(row.id);
                     }}
-                    className="px-2 text-red-600 hover:text-red-800"
+                    className="px-2 text-ink-muted transition-colors duration-150 hover:text-red-400"
                     title="Remove"
                   >
                     ✕
