@@ -67,8 +67,8 @@ function CardRefText({
           <span key={i} className="group relative font-semibold text-blue-800">
             {part}
             {image && (
-              <span className="pointer-events-none absolute bottom-full left-0 z-30 hidden w-48 group-hover:block">
-                <img src={image} alt={part} className="w-48 rounded-lg shadow-xl" />
+              <span className="pointer-events-none absolute bottom-full left-0 z-30 hidden w-64 group-hover:block">
+                <img src={image} alt={part} className="w-64 rounded-lg shadow-xl" />
               </span>
             )}
           </span>

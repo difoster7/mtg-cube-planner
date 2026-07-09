@@ -17,7 +17,7 @@ export function CardGrid({
               {group.key} <span className="font-normal text-gray-500">({group.rows.length})</span>
             </h2>
           )}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {group.rows.map((row) => (
               <button
                 key={`${group.key}-${row.id}`}

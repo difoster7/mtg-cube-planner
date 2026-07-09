@@ -10,7 +10,7 @@ export function CardColumns({
   return (
     <div className="flex items-start gap-3 overflow-x-auto pb-4">
       {groups.map((group) => (
-        <div key={group.key} className="w-40 shrink-0">
+        <div key={group.key} className="w-56 shrink-0">
           <h2 className="mb-2 text-center text-sm font-semibold text-gray-700">
             {group.key} <span className="font-normal text-gray-500">({group.rows.length})</span>
           </h2>

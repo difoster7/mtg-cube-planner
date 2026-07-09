@@ -34,7 +34,7 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
   });
 
   return (
-    <aside className="fixed right-0 top-0 z-10 h-full w-80 overflow-y-auto border-l bg-white p-4 shadow-lg">
+    <aside className="fixed right-0 top-0 z-10 h-full w-96 overflow-y-auto border-l bg-white p-4 shadow-lg">
       <div className="mb-2 flex items-start justify-between gap-2">
         <h2 className="text-lg font-bold">{row.card.name}</h2>
         <button

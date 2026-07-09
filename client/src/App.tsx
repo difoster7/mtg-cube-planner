@@ -19,7 +19,7 @@ export default function App() {
   const cubeExact = useMatch('/cubes/:id');
   const cubeId = Number(cubeMatch?.params.id ?? cubeExact?.params.id ?? NaN);
   return (
-    <div className="mx-auto max-w-5xl p-6">
+    <div className="mx-auto max-w-[96rem] p-6">
       <Routes>
         <Route path="/" element={<CubeListPage />} />
         <Route path="/cubes/:id" element={<CubePage />} />
