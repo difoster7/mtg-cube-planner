@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { createCube, listCubes } from '../api';
+import { Button } from '../components/ui/Button';
+import { Input } from '../components/ui/Input';
 
 export function CubeListPage() {
   const queryClient = useQueryClient();
@@ -17,30 +19,36 @@ export function CubeListPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-2xl font-bold">My Cubes</h1>
+      <h1 className="mb-6 text-2xl font-bold tracking-tight">My Cubes</h1>
       <form
-        className="mb-6 flex gap-2"
+        className="mb-8 flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (name.trim()) create.mutate(name.trim());
         }}
       >
-        <input
+        <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="New cube name..."
-          className="rounded border px-3 py-2"
+          className="w-64"
         />
-        <button type="submit" className="rounded bg-blue-600 px-4 py-2 text-white">
+        <Button type="submit" variant="primary">
           Create
-        </button>
+        </Button>
       </form>
-      {isLoading && <p>Loading...</p>}
-      <ul className="space-y-2">
+      {isLoading && <p className="text-sm text-ink-muted">Loading...</p>}
+      <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {cubes?.map((cube) => (
           <li key={cube.id}>
-            <Link to={`/cubes/${cube.id}`} className="text-blue-700 underline">
-              {cube.name}
+            <Link
+              to={`/cubes/${cube.id}`}
+              className="block rounded-xl border border-edge bg-surface p-5 transition-colors duration-150 hover:border-accent/60 hover:bg-raised"
+            >
+              <span className="text-lg font-semibold">{cube.name}</span>
+              <span className="mt-1 block text-xs text-ink-muted">
+                Created {new Date(cube.createdAt).toLocaleDateString()}
+              </span>
             </Link>
           </li>
         ))}
