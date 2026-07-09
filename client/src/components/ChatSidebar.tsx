@@ -64,7 +64,7 @@ function CardRefText({
         const image = imageByName.get(part.toLowerCase());
         if (!lookup.has(part.toLowerCase())) return <span key={i}>{part}</span>;
         return (
-          <span key={i} className="group relative font-semibold text-blue-800">
+          <span key={i} className="group relative font-semibold text-accent">
             {part}
             {image && (
               <span className="pointer-events-none absolute bottom-full left-0 z-30 hidden w-64 group-hover:block">
@@ -168,7 +168,7 @@ export function ChatSidebar({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-4 right-4 z-20 rounded-full bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-lg"
+        className="fixed bottom-4 right-4 z-20 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-slate-950 shadow-lg shadow-black/50 transition-colors duration-150 hover:bg-amber-300"
       >
         Agent
       </button>
@@ -176,13 +176,13 @@ export function ChatSidebar({
   }
 
   return (
-    <aside className="fixed right-0 top-0 z-20 flex h-full w-96 flex-col border-l bg-white shadow-xl">
-      <div className="flex items-center justify-between border-b p-3">
+    <aside className="fixed right-0 top-0 z-20 flex h-full w-96 flex-col border-l border-edge bg-surface shadow-xl shadow-black/50">
+      <div className="flex items-center justify-between border-b border-edge p-3">
         <h2 className="text-sm font-bold">Cube agent</h2>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="px-2 text-gray-500 hover:text-black"
+          className="px-2 text-ink-muted transition-colors duration-150 hover:text-ink"
         >
           ✕
         </button>
@@ -206,18 +206,18 @@ export function ChatSidebar({
             onChange={(e) => setKeyInput(e.target.value)}
             type="password"
             placeholder="sk-ant-oat…"
-            className="w-full rounded border px-2 py-1"
+            className="w-full rounded-lg border border-edge bg-base px-2 py-1 text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
           />
-          <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-white">
+          <button type="submit" className="rounded-lg bg-accent px-3 py-1 font-semibold text-slate-950 transition-colors duration-150 hover:bg-amber-300">
             Save token
           </button>
-          {saveToken.isError && <p className="text-red-600">{saveToken.error.message}</p>}
+          {saveToken.isError && <p className="text-red-400">{saveToken.error.message}</p>}
         </form>
       ) : (
         <>
           <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm">
             {items.length === 0 && (
-              <p className="text-gray-500">
+              <p className="text-ink-muted">
                 Ask about your cube — curve, archetypes, what to add or cut. Suggestions arrive as
                 proposals you can accept or reject.
               </p>
@@ -227,7 +227,7 @@ export function ChatSidebar({
                 return (
                   <div
                     key={i}
-                    className="mr-6 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2"
+                    className="mr-6 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2"
                   >
                     <p className="font-semibold">{proposalLabel(item.proposal)}</p>
                     <ul className="mt-1 list-disc pl-5">
@@ -235,7 +235,7 @@ export function ChatSidebar({
                         <li key={cardRef.name}>
                           {cardRef.name}
                           {cardRef.reason && (
-                            <span className="text-gray-600"> — {cardRef.reason}</span>
+                            <span className="text-ink-muted"> — {cardRef.reason}</span>
                           )}
                         </li>
                       ))}
@@ -245,20 +245,20 @@ export function ChatSidebar({
                         <button
                           type="button"
                           onClick={() => resolve(i, true)}
-                          className="rounded bg-green-600 px-3 py-0.5 text-white"
+                          className="rounded-lg bg-emerald-500 px-3 py-0.5 font-medium text-emerald-950 transition-colors duration-150 hover:bg-emerald-400"
                         >
                           Accept
                         </button>
                         <button
                           type="button"
                           onClick={() => resolve(i, false)}
-                          className="rounded border px-3 py-0.5"
+                          className="rounded-lg border border-edge px-3 py-0.5 text-ink-muted transition-colors duration-150 hover:text-ink"
                         >
                           Reject
                         </button>
                       </div>
                     ) : (
-                      <p className="mt-1 text-xs font-semibold uppercase text-gray-500">
+                      <p className="mt-1 text-xs font-semibold uppercase text-ink-muted">
                         {item.status}
                       </p>
                     )}
@@ -269,7 +269,7 @@ export function ChatSidebar({
                 <div
                   key={i}
                   className={`rounded-lg px-3 py-2 ${
-                    item.type === 'user' ? 'ml-6 bg-blue-50' : 'mr-6 bg-gray-100'
+                    item.type === 'user' ? 'ml-6 bg-raised' : 'mr-6 border border-edge bg-base/60'
                   }`}
                 >
                   {item.type === 'assistant' ? (
@@ -285,14 +285,14 @@ export function ChatSidebar({
               );
             })}
             {send.isPending && live && (
-              <div className="mr-6 space-y-1 rounded-lg bg-gray-100 px-3 py-2">
+              <div className="mr-6 space-y-1 rounded-lg border border-edge bg-base/60 px-3 py-2">
                 {live.tools.map((name, i) => (
-                  <p key={i} className="text-xs text-gray-500">
+                  <p key={i} className="text-xs text-ink-muted">
                     ⚙ {toolLabel(name)}
                   </p>
                 ))}
                 {live.thinking && (
-                  <p className="whitespace-pre-wrap text-xs italic text-gray-400">
+                  <p className="whitespace-pre-wrap text-xs italic text-ink-muted/80">
                     {live.thinking}
                   </p>
                 )}
@@ -300,15 +300,15 @@ export function ChatSidebar({
                   <p className="whitespace-pre-wrap">{live.text}</p>
                 ) : (
                   !live.tools.length && !live.thinking && (
-                    <p className="text-gray-400">Thinking…</p>
+                    <p className="text-ink-muted">Thinking…</p>
                   )
                 )}
               </div>
             )}
-            {send.isError && <p className="text-red-600">{send.error.message}</p>}
+            {send.isError && <p className="text-red-400">{send.error.message}</p>}
             <div ref={bottomRef} />
           </div>
-          <div className="border-t p-3">
+          <div className="border-t border-edge p-3">
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
@@ -316,7 +316,7 @@ export function ChatSidebar({
                 if (e.key === 'Enter') submit();
               }}
               placeholder="Ask the agent…"
-              className="w-full rounded border px-2 py-1.5 text-sm"
+              className="w-full rounded-lg border border-edge bg-base px-2 py-1.5 text-sm text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
             />
           </div>
         </>
