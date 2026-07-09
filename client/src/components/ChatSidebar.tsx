@@ -1,13 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import type { AgentProposal, ChatMessage } from '@cube/shared';
-import { agentChat, getAgentSettings, setAgentKey } from '../api';
+import type { AgentProposal } from '@cube/shared';
+import { agentChat, getAgentSettings, setAgentToken } from '../api';
 import { agentBus } from '../agentBus';
 
-interface ProposalItem {
-  proposal: AgentProposal;
-  status: 'pending' | 'accepted' | 'rejected';
+type ChatItem =
+  | { type: 'user'; content: string }
+  | { type: 'assistant'; content: string }
+  | { type: 'proposal'; proposal: AgentProposal; status: 'pending' | 'accepted' | 'rejected' };
+
+interface LiveTurn {
+  thinking: string;
+  text: string;
+  tools: string[];
 }
+
+const TOOL_LABELS: Record<string, string> = {
+  get_cube: 'Reading cube…',
+  lookup_card: 'Looking up card…',
+  search_scryfall: 'Searching Scryfall…',
+  propose_add: 'Proposing additions…',
+  propose_cut: 'Proposing cuts…',
+  propose_package: 'Proposing a package…',
+  propose_tags: 'Proposing tags…'
+};
+const toolLabel = (name: string) => TOOL_LABELS[name.replace('mcp__cube__', '')] ?? name;
 
 function proposalLabel(p: AgentProposal): string {
   switch (p.kind) {
@@ -74,9 +91,10 @@ export function ChatSidebar({
 }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
-  const [history, setHistory] = useState<ChatMessage[]>([]);
-  const [proposals, setProposals] = useState<ProposalItem[]>([]);
+  const [items, setItems] = useState<ChatItem[]>([]);
+  const [live, setLive] = useState<LiveTurn | null>(null);
   const [keyInput, setKeyInput] = useState('');
+  const [sessionId, setSessionId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -96,39 +114,52 @@ export function ChatSidebar({
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
-  }, [history, proposals]);
+  }, [items, live]);
 
-  const saveKey = useMutation({
-    mutationFn: (key: string) => setAgentKey(key),
+  const saveToken = useMutation({
+    mutationFn: (token: string) => setAgentToken(token),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['agent-settings'] })
   });
 
   const send = useMutation({
-    mutationFn: (messages: ChatMessage[]) => agentChat(cubeId, messages),
+    mutationFn: (message: string) =>
+      agentChat(cubeId, message, sessionId, {
+        onThinking: (t) => setLive((l) => l && { ...l, thinking: l.thinking + t }),
+        onText: (t) => setLive((l) => l && { ...l, text: l.text + t }),
+        onTool: (name) => setLive((l) => l && { ...l, tools: [...l.tools, name] })
+      }),
     onSuccess: (result) => {
-      setHistory((h) => [...h, { role: 'assistant', content: result.reply }]);
-      setProposals((p) => [
-        ...p,
-        ...result.proposals.map((proposal) => ({ proposal, status: 'pending' as const }))
+      setSessionId(result.sessionId);
+      setItems((list) => [
+        ...list,
+        { type: 'assistant', content: result.reply },
+        ...result.proposals.map(
+          (proposal) => ({ type: 'proposal', proposal, status: 'pending' }) as const
+        )
       ]);
-    }
+    },
+    onSettled: () => setLive(null)
   });
 
   const submit = () => {
     const content = input.trim();
     if (!content || send.isPending) return;
-    const next: ChatMessage[] = [...history, { role: 'user', content }];
-    setHistory(next);
+    setItems((list) => [...list, { type: 'user', content }]);
+    setLive({ thinking: '', text: '', tools: [] });
     setInput('');
-    send.mutate(next);
+    send.mutate(content);
   };
 
   const resolve = async (index: number, accept: boolean) => {
-    const item = proposals[index];
-    if (!item || item.status !== 'pending') return;
+    const item = items[index];
+    if (!item || item.type !== 'proposal' || item.status !== 'pending') return;
     if (accept && onAccept) await onAccept(item.proposal);
-    setProposals((list) =>
-      list.map((p, i) => (i === index ? { ...p, status: accept ? 'accepted' : 'rejected' } : p))
+    setItems((list) =>
+      list.map((it, i) =>
+        i === index && it.type === 'proposal'
+          ? { ...it, status: accept ? 'accepted' : 'rejected' }
+          : it
+      )
     );
   };
 
@@ -157,90 +188,123 @@ export function ChatSidebar({
         </button>
       </div>
 
-      {agentSettings && !agentSettings.hasKey ? (
+      {agentSettings && !agentSettings.hasToken ? (
         <form
           className="space-y-2 p-4 text-sm"
           onSubmit={(e) => {
             e.preventDefault();
-            if (keyInput.trim()) saveKey.mutate(keyInput.trim());
+            if (keyInput.trim()) saveToken.mutate(keyInput.trim());
           }}
         >
           <p>
-            Enter your Anthropic API key. It is stored on the local server and never sent to the
-            browser again.
+            Run <code>claude setup-token</code> in a terminal (requires Claude Code and a Pro/Max
+            subscription), then paste the token here. It is stored on the local server and never
+            sent to the browser again.
           </p>
           <input
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
             type="password"
-            placeholder="sk-ant-…"
+            placeholder="sk-ant-oat…"
             className="w-full rounded border px-2 py-1"
           />
           <button type="submit" className="rounded bg-blue-600 px-3 py-1 text-white">
-            Save key
+            Save token
           </button>
-          {saveKey.isError && <p className="text-red-600">{saveKey.error.message}</p>}
+          {saveToken.isError && <p className="text-red-600">{saveToken.error.message}</p>}
         </form>
       ) : (
         <>
           <div className="flex-1 space-y-3 overflow-y-auto p-3 text-sm">
-            {history.length === 0 && (
+            {items.length === 0 && (
               <p className="text-gray-500">
                 Ask about your cube — curve, archetypes, what to add or cut. Suggestions arrive as
                 proposals you can accept or reject.
               </p>
             )}
-            {history.map((m, i) => (
-              <div
-                key={i}
-                className={`rounded-lg px-3 py-2 ${
-                  m.role === 'user' ? 'ml-6 bg-blue-50' : 'mr-6 bg-gray-100'
-                }`}
-              >
-                {m.role === 'assistant' ? (
-                  <CardRefText text={m.content} cardNames={cardNames} imageByName={imageByName} />
-                ) : (
-                  m.content
-                )}
-              </div>
-            ))}
-            {proposals.map((item, i) => (
-              <div
-                key={`p-${i}`}
-                className="mr-6 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2"
-              >
-                <p className="font-semibold">{proposalLabel(item.proposal)}</p>
-                <ul className="mt-1 list-disc pl-5">
-                  {proposalCardNames(item.proposal).map((cardRef) => (
-                    <li key={cardRef.name}>
-                      {cardRef.name}
-                      {cardRef.reason && <span className="text-gray-600"> — {cardRef.reason}</span>}
-                    </li>
-                  ))}
-                </ul>
-                {item.status === 'pending' ? (
-                  <div className="mt-2 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => resolve(i, true)}
-                      className="rounded bg-green-600 px-3 py-0.5 text-white"
-                    >
-                      Accept
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => resolve(i, false)}
-                      className="rounded border px-3 py-0.5"
-                    >
-                      Reject
-                    </button>
+            {items.map((item, i) => {
+              if (item.type === 'proposal') {
+                return (
+                  <div
+                    key={i}
+                    className="mr-6 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2"
+                  >
+                    <p className="font-semibold">{proposalLabel(item.proposal)}</p>
+                    <ul className="mt-1 list-disc pl-5">
+                      {proposalCardNames(item.proposal).map((cardRef) => (
+                        <li key={cardRef.name}>
+                          {cardRef.name}
+                          {cardRef.reason && (
+                            <span className="text-gray-600"> — {cardRef.reason}</span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {item.status === 'pending' ? (
+                      <div className="mt-2 flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => resolve(i, true)}
+                          className="rounded bg-green-600 px-3 py-0.5 text-white"
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => resolve(i, false)}
+                          className="rounded border px-3 py-0.5"
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs font-semibold uppercase text-gray-500">
+                        {item.status}
+                      </p>
+                    )}
                   </div>
+                );
+              }
+              return (
+                <div
+                  key={i}
+                  className={`rounded-lg px-3 py-2 ${
+                    item.type === 'user' ? 'ml-6 bg-blue-50' : 'mr-6 bg-gray-100'
+                  }`}
+                >
+                  {item.type === 'assistant' ? (
+                    <CardRefText
+                      text={item.content}
+                      cardNames={cardNames}
+                      imageByName={imageByName}
+                    />
+                  ) : (
+                    item.content
+                  )}
+                </div>
+              );
+            })}
+            {send.isPending && live && (
+              <div className="mr-6 space-y-1 rounded-lg bg-gray-100 px-3 py-2">
+                {live.tools.map((name, i) => (
+                  <p key={i} className="text-xs text-gray-500">
+                    ⚙ {toolLabel(name)}
+                  </p>
+                ))}
+                {live.thinking && (
+                  <p className="whitespace-pre-wrap text-xs italic text-gray-400">
+                    {live.thinking}
+                  </p>
+                )}
+                {live.text ? (
+                  <p className="whitespace-pre-wrap">{live.text}</p>
                 ) : (
-                  <p className="mt-1 text-xs font-semibold uppercase text-gray-500">{item.status}</p>
+                  !live.tools.length && !live.thinking && (
+                    <p className="text-gray-400">Thinking…</p>
+                  )
                 )}
               </div>
-            ))}
-            {send.isPending && <p className="text-gray-500">Thinking…</p>}
+            )}
             {send.isError && <p className="text-red-600">{send.error.message}</p>}
             <div ref={bottomRef} />
           </div>

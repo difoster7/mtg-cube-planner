@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { createDb } from '../db/index';
 import { cards, cubeCards, cubes } from '../db/schema';
-import { runAgentTurn, type AnthropicResponse } from './agent';
+import { runAgentTurn, type AgentStreamEvent, type RunQuery } from './agent';
 
 function seedDb() {
   const db = createDb(':memory:');
@@ -28,104 +29,131 @@ function seedDb() {
   return { db, cubeId: cube.id };
 }
 
-const text = (t: string): AnthropicResponse => ({
-  stop_reason: 'end_turn',
-  content: [{ type: 'text', text: t }]
-});
+const msg = (m: Record<string, unknown>) => m as unknown as SDKMessage;
+const init = (sessionId: string) => msg({ type: 'system', subtype: 'init', session_id: sessionId });
+const success = (result: string) => msg({ type: 'result', subtype: 'success', result });
+const assistantText = (text: string) =>
+  msg({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+
+function fakeQuery(...messages: SDKMessage[]) {
+  const calls: { prompt: string; options: Options }[] = [];
+  const runQuery: RunQuery = (args) => {
+    calls.push(args);
+    return (async function* () {
+      for (const m of messages) yield m;
+    })();
+  };
+  return { runQuery, calls };
+}
 
 describe('runAgentTurn', () => {
-  it('grounds the system prompt with a cube summary', async () => {
+  it('runs a locked-down opus query grounded in the cube', async () => {
     const { db, cubeId } = seedDb();
-    const callModel = vi.fn(
-      async (_key: string, body: unknown): Promise<AnthropicResponse> => {
-        const req = body as { system: string; model: string; tools: { name: string }[] };
-        expect(req.system).toContain('Test Cube');
-        expect(req.system).toContain('1 cards');
-        expect(req.model).toBe('claude-sonnet-5');
-        expect(req.tools.map((t) => t.name).sort()).toEqual([
-          'get_cube',
-          'lookup_card',
-          'propose_add',
-          'propose_cut',
-          'propose_package',
-          'propose_tags',
-          'search_scryfall'
-        ]);
-        return text('Hello!');
-      }
-    );
-    const result = await runAgentTurn(db, cubeId, [{ role: 'user', content: 'hi' }], {
-      apiKey: 'k',
-      callModel
-    });
-    expect(result.reply).toBe('Hello!');
-    expect(result.proposals).toEqual([]);
-  });
+    const { runQuery, calls } = fakeQuery(init('s1'), success('Hello!'));
 
-  it('executes read tools and feeds results back', async () => {
-    const { db, cubeId } = seedDb();
-    const callModel = vi
-      .fn()
-      .mockResolvedValueOnce({
-        stop_reason: 'tool_use',
-        content: [{ type: 'tool_use', id: 't1', name: 'get_cube', input: {} }]
-      })
-      .mockResolvedValueOnce(text('Your cube has Lightning Bolt.'));
-    const result = await runAgentTurn(
-      db,
-      cubeId,
-      [{ role: 'user', content: 'what is in my cube?' }],
-      { apiKey: 'k', callModel }
-    );
-    expect(result.reply).toBe('Your cube has Lightning Bolt.');
-    const secondCall = callModel.mock.calls[1][1] as { messages: { role: string; content: unknown }[] };
-    const toolResult = secondCall.messages.at(-1)!;
-    expect(toolResult.role).toBe('user');
-    expect(JSON.stringify(toolResult.content)).toContain('Lightning Bolt');
-  });
+    const result = await runAgentTurn(db, cubeId, 'hi', undefined, { token: 'tok', runQuery });
 
-  it('collects proposals from propose tools', async () => {
-    const { db, cubeId } = seedDb();
-    const callModel = vi
-      .fn()
-      .mockResolvedValueOnce({
-        stop_reason: 'tool_use',
-        content: [
-          { type: 'text', text: 'How about a storm package?' },
-          {
-            type: 'tool_use',
-            id: 't1',
-            name: 'propose_package',
-            input: { theme: 'storm', cards: [{ name: 'Brain Freeze', reason: 'wincon' }] }
-          }
-        ]
-      })
-      .mockResolvedValueOnce(text('Proposed a storm package for review.'));
-    const result = await runAgentTurn(db, cubeId, [{ role: 'user', content: 'storm?' }], {
-      apiKey: 'k',
-      callModel
-    });
-    expect(result.proposals).toEqual([
-      { kind: 'package', theme: 'storm', cards: [{ name: 'Brain Freeze', reason: 'wincon' }] }
+    expect(result).toEqual({ reply: 'Hello!', proposals: [], sessionId: 's1' });
+    const { prompt, options } = calls[0];
+    expect(prompt).toBe('hi');
+    expect(options.systemPrompt).toContain('Test Cube');
+    expect(options.systemPrompt).toContain('1 cards');
+    expect(options.model).toBe('opus');
+    expect(options.maxTurns).toBe(8);
+    expect([...(options.allowedTools ?? [])].sort()).toEqual([
+      'mcp__cube__get_cube',
+      'mcp__cube__lookup_card',
+      'mcp__cube__propose_add',
+      'mcp__cube__propose_cut',
+      'mcp__cube__propose_package',
+      'mcp__cube__propose_tags',
+      'mcp__cube__search_scryfall'
     ]);
-    expect(result.reply).toBe('Proposed a storm package for review.');
+    expect(options.disallowedTools).toEqual(
+      expect.arrayContaining(['Bash', 'Read', 'Write', 'Edit', 'WebFetch', 'WebSearch'])
+    );
+    expect(options.env?.CLAUDE_CODE_OAUTH_TOKEN).toBe('tok');
+    expect(options.env?.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(options.resume).toBeUndefined();
+    expect(options.mcpServers).toHaveProperty('cube');
   });
 
-  it('uses lookup and search deps', async () => {
+  it('resumes an existing session', async () => {
     const { db, cubeId } = seedDb();
-    const search = vi.fn().mockResolvedValue([{ name: 'Tendrils of Agony' }]);
-    const callModel = vi
-      .fn()
-      .mockResolvedValueOnce({
-        stop_reason: 'tool_use',
-        content: [{ type: 'tool_use', id: 't1', name: 'search_scryfall', input: { query: 'storm' } }]
-      })
-      .mockResolvedValueOnce(text('found'));
-    await runAgentTurn(db, cubeId, [{ role: 'user', content: 'find storm cards' }], {
-      apiKey: 'k',
-      callModel,
-      search
+    const { runQuery, calls } = fakeQuery(init('s2'), success('ok'));
+
+    const result = await runAgentTurn(db, cubeId, 'more', 'prev-session', {
+      token: 'tok',
+      runQuery
     });
-    expect(search).toHaveBeenCalledWith('storm');
+
+    expect(calls[0].options.resume).toBe('prev-session');
+    expect(result.sessionId).toBe('s2');
+  });
+
+  it('falls back to the last assistant text when the result is not success', async () => {
+    const { db, cubeId } = seedDb();
+    const { runQuery } = fakeQuery(
+      init('s3'),
+      assistantText('Partial answer.'),
+      msg({ type: 'result', subtype: 'error_max_turns' })
+    );
+
+    const result = await runAgentTurn(db, cubeId, 'hi', undefined, { token: 'tok', runQuery });
+    expect(result.reply).toBe('Partial answer.');
+  });
+
+  it('throws when the query fails with no text at all', async () => {
+    const { db, cubeId } = seedDb();
+    const { runQuery } = fakeQuery(init('s4'), msg({ type: 'result', subtype: 'error_during_execution' }));
+
+    await expect(
+      runAgentTurn(db, cubeId, 'hi', undefined, { token: 'tok', runQuery })
+    ).rejects.toThrow(/error_during_execution/);
+  });
+
+  it('emits stream events for thinking, tool use, and text', async () => {
+    const { db, cubeId } = seedDb();
+    const streamEvent = (event: Record<string, unknown>) =>
+      msg({ type: 'stream_event', event });
+    const { runQuery, calls } = fakeQuery(
+      init('s5'),
+      streamEvent({
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'thinking', thinking: '' }
+      }),
+      streamEvent({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'thinking_delta', thinking: 'Let me check the cube.' }
+      }),
+      streamEvent({
+        type: 'content_block_start',
+        index: 1,
+        content_block: { type: 'tool_use', id: 't1', name: 'mcp__cube__get_cube', input: {} }
+      }),
+      streamEvent({
+        type: 'content_block_delta',
+        index: 2,
+        delta: { type: 'text_delta', text: 'Your cube has' }
+      }),
+      success('Your cube has 1 card.')
+    );
+
+    const events: AgentStreamEvent[] = [];
+    const result = await runAgentTurn(db, cubeId, 'hi', undefined, {
+      token: 'tok',
+      runQuery,
+      onEvent: (e) => events.push(e)
+    });
+
+    expect(events).toEqual([
+      { type: 'thinking', text: 'Let me check the cube.' },
+      { type: 'tool', name: 'mcp__cube__get_cube' },
+      { type: 'text', text: 'Your cube has' }
+    ]);
+    expect(result.reply).toBe('Your cube has 1 card.');
+    expect(calls[0].options.includePartialMessages).toBe(true);
   });
 });

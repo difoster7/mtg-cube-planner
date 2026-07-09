@@ -10,17 +10,19 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.204",
     "@cube/shared": "*",
     "@hono/node-server": "^1.13.0",
     "better-sqlite3": "^11.5.0",
-    "drizzle-orm": "^0.44.0",
+    "drizzle-orm": "^0.45.2",
     "hono": "^4.6.0",
-    "pdf-lib": "^1.17.1"
+    "pdf-lib": "^1.17.1",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.0",
     "@types/node": "^22.0.0",
-    "drizzle-kit": "^0.31.0",
+    "drizzle-kit": "^0.18.1",
     "tsx": "^4.19.0",
     "typescript": "^5.5.0",
     "vitest": "^3.0.0"

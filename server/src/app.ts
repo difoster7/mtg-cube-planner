@@ -18,7 +18,7 @@ import { autocompleteNames, fetchCardByName } from './scryfall/client';
 export interface AppDeps {
   fetchCard?: typeof fetchCardByName;
   autocomplete?: typeof autocompleteNames;
-  callModel?: AgentDeps['callModel'];
+  runQuery?: AgentDeps['runQuery'];
   fetchImage?: ImageFetcher;
 }
 
@@ -32,7 +32,7 @@ export function createApp(db: Db, deps: AppDeps = {}) {
   app.route('/api', importRoutes(db, deps.fetchCard));
   app.route('/api', draftsRoutes(db));
   app.route('/api/settings', settingsRoutes(db));
-  app.route('/api/cubes', agentRoutes(db, { callModel: deps.callModel, fetcher: deps.fetchCard }));
+  app.route('/api/cubes', agentRoutes(db, { runQuery: deps.runQuery, fetcher: deps.fetchCard }));
   app.route('/api/cubes', proxiesRoutes(db, deps.fetchImage));
   app.route('/api/scryfall', scryfallRoutes(deps.autocomplete));
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));

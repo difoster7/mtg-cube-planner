@@ -2,8 +2,14 @@
   "name": "mtg-cube-planner",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
-  "workspaces": ["shared", "server", "client"],
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
   "scripts": {
     "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
@@ -13,5 +19,15 @@
   "devDependencies": {
     "concurrently": "^9.0.0",
     "typescript": "^5.5.0"
+  },
+  "allowScripts": {
+    "esbuild@0.28.1": true,
+    "better-sqlite3@11.10.0": true,
+    "esbuild@0.15.18": true,
+    "es5-ext@0.10.64": true,
+    "better-sqlite3@12.11.1": true
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.11.1"
   }
 }
