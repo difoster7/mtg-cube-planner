@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   exportCubeCobraCsv,
   exportPlainText,
@@ -19,6 +19,9 @@ import { CardGrid } from '../components/CardGrid';
 import { CardTable } from '../components/CardTable';
 import { FilterBar } from '../components/FilterBar';
 import { QuickAdd } from '../components/QuickAdd';
+import { Button } from '../components/ui/Button';
+import { Select } from '../components/ui/Select';
+import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { download } from '../download';
 import { useViewSettings } from '../hooks/useViewSettings';
 
@@ -72,93 +75,68 @@ export function CubePage() {
   const selected = cards?.find((r) => r.id === selectedId) ?? null;
 
   return (
-    <div className={selected ? 'pr-80' : ''}>
+    <div className={selected ? 'pr-96' : ''}>
       <div className="mb-4 flex items-baseline justify-between">
-        <h1 className="text-2xl font-bold">{cube?.name ?? '...'}</h1>
-        <div className="flex items-baseline gap-4">
-          <span className="text-sm text-gray-600">
+        <h1 className="text-2xl font-bold tracking-tight">{cube?.name ?? '...'}</h1>
+        <div className="flex items-baseline gap-2">
+          <span className="text-sm text-ink-muted">
             {filterText.trim()
               ? `${filtered.length} / ${cards?.length ?? 0} cards`
               : `${cards?.length ?? 0} cards`}
           </span>
-          <button
-            type="button"
-            onClick={() => download(`${cube?.name ?? 'cube'}.txt`, exportPlainText(cards ?? []), 'text/plain')}
-            className="text-sm text-blue-700 underline"
+          <Button
+            variant="ghost"
+            onClick={() =>
+              download(`${cube?.name ?? 'cube'}.txt`, exportPlainText(cards ?? []), 'text/plain')
+            }
           >
             Export .txt
-          </button>
-          <button
-            type="button"
-            onClick={() => download(`${cube?.name ?? 'cube'}.csv`, exportCubeCobraCsv(cards ?? []), 'text/csv')}
-            className="text-sm text-blue-700 underline"
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() =>
+              download(`${cube?.name ?? 'cube'}.csv`, exportCubeCobraCsv(cards ?? []), 'text/csv')
+            }
           >
             Export .csv
-          </button>
-          <Link to={`/cubes/${cubeId}/analysis`} className="text-sm text-blue-700 underline">
-            Analysis
-          </Link>
-          <Link to={`/cubes/${cubeId}/draft`} className="text-sm text-blue-700 underline">
-            Draft
-          </Link>
-          <Link to={`/cubes/${cubeId}/import`} className="text-sm text-blue-700 underline">
-            Import
-          </Link>
-          <Link to={`/cubes/${cubeId}/history`} className="text-sm text-blue-700 underline">
-            History
-          </Link>
-          <Link to={`/cubes/${cubeId}/print`} className="text-sm text-blue-700 underline">
-            Print
-          </Link>
-          <Link to="/" className="text-sm text-blue-700 underline">
-            All cubes
-          </Link>
+          </Button>
         </div>
       </div>
       <div className="mb-4">
         <QuickAdd onAdd={(name) => add.mutateAsync(name)} />
-        {add.isError && <p className="mt-1 text-sm text-red-600">{add.error.message}</p>}
+        {add.isError && <p className="mt-1 text-sm text-red-400">{add.error.message}</p>}
       </div>
       <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
-        <div className="flex rounded border">
-          {VIEWS.map((v) => (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => update({ view: v.id })}
-              className={`px-3 py-1 ${settings.view === v.id ? 'bg-blue-600 text-white' : ''}`}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-        <label className="flex items-center gap-1">
+        <SegmentedControl
+          options={VIEWS}
+          value={settings.view}
+          onChange={(view) => update({ view })}
+        />
+        <label className="flex items-center gap-1.5 text-ink-muted">
           Sort
-          <select
+          <Select
             value={settings.sort}
             onChange={(e) => update({ sort: e.target.value as SortKey })}
-            className="rounded border px-1 py-0.5"
           >
             {SORTS.map((s) => (
               <option key={s} value={s}>
                 {s}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="flex items-center gap-1">
+        <label className="flex items-center gap-1.5 text-ink-muted">
           Group
-          <select
+          <Select
             value={settings.group}
             onChange={(e) => update({ group: e.target.value as GroupDimension })}
-            className="rounded border px-1 py-0.5"
           >
             {GROUPS.map((g) => (
               <option key={g} value={g}>
                 {g}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <FilterBar query={filterText} onChange={setFilterText} tags={cubeTags ?? []} />

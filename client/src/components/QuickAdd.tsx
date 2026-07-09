@@ -32,7 +32,7 @@ export function QuickAdd({ onAdd }: { onAdd: (name: string) => Promise<unknown> 
       <input
         value={value}
         placeholder="Add a card..."
-        className="w-full rounded border px-3 py-2"
+        className="w-full rounded-lg border border-edge bg-surface px-3 py-2 text-ink transition-colors duration-150 placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
         onChange={(e) => {
           setValue(e.target.value);
           setHighlight(0);
@@ -53,13 +53,13 @@ export function QuickAdd({ onAdd }: { onAdd: (name: string) => Promise<unknown> 
         }}
       />
       {suggestions.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full rounded border bg-white shadow">
+        <ul className="absolute z-10 mt-1 w-full overflow-hidden rounded-lg border border-edge bg-raised shadow-xl shadow-black/50">
           {suggestions.map((s, i) => (
             <li key={s}>
               <button
                 type="button"
                 className={`block w-full px-3 py-1.5 text-left ${
-                  i === highlight ? 'bg-blue-100' : ''
+                  i === highlight ? 'bg-accent/20' : ''
                 }`}
                 onMouseDown={(e) => {
                   e.preventDefault();

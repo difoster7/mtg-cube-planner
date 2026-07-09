@@ -1,6 +1,7 @@
 import type { Tag } from '@cube/shared';
 import { splitFilterTokens } from '@cube/shared';
 import { TagChip } from './TagChip';
+import { Input } from './ui/Input';
 
 export function toggleToken(query: string, token: string): string {
   const tokens = splitFilterTokens(query);
@@ -43,11 +44,11 @@ export function FilterBar({
   const tagToken = (name: string) => (/\s/.test(name) ? `tag:"${name}"` : `tag:${name}`);
   return (
     <div className="mb-4 space-y-2">
-      <input
+      <Input
         value={query}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Filter: t:creature mv<=2 c:w tag:removal"
-        className="w-full rounded border px-3 py-1.5 text-sm"
+        className="w-full"
       />
       <div className="flex flex-wrap items-center gap-1">
         {COLOR_CHIPS.map(({ token, label, className }) => (
@@ -56,13 +57,13 @@ export function FilterBar({
             type="button"
             onClick={() => onChange(toggleToken(query, token))}
             className={`h-6 w-6 rounded-full text-xs font-bold ${className} ${
-              tokens.includes(token) ? 'ring-2 ring-blue-600' : ''
+              tokens.includes(token) ? 'ring-2 ring-accent' : ''
             }`}
           >
             {label}
           </button>
         ))}
-        <span className="mx-1 text-gray-300">|</span>
+        <span className="mx-1 text-edge">|</span>
         {TYPE_CHIPS.map((type) => {
           const token = `t:${type}`;
           return (
@@ -70,15 +71,17 @@ export function FilterBar({
               key={type}
               type="button"
               onClick={() => onChange(toggleToken(query, token))}
-              className={`rounded border px-2 py-0.5 text-xs capitalize ${
-                tokens.includes(token) ? 'border-blue-600 bg-blue-50' : 'border-gray-300'
+              className={`rounded border px-2 py-0.5 text-xs capitalize transition-colors duration-150 ${
+                tokens.includes(token)
+                  ? 'border-accent bg-accent/10 text-accent'
+                  : 'border-edge text-ink-muted hover:text-ink'
               }`}
             >
               {type}
             </button>
           );
         })}
-        {tags.length > 0 && <span className="mx-1 text-gray-300">|</span>}
+        {tags.length > 0 && <span className="mx-1 text-edge">|</span>}
         {tags.map((tag) => (
           <TagChip
             key={tag.id}

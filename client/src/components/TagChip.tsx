@@ -16,7 +16,7 @@ export function TagChip({
       onClick={onClick}
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white ${
         onClick ? 'cursor-pointer' : ''
-      } ${active ? 'ring-2 ring-blue-600 ring-offset-1' : ''}`}
+      } ${active ? 'ring-2 ring-accent ring-offset-1 ring-offset-base' : ''}`}
       style={{ backgroundColor: tag.color }}
     >
       {tag.name}
