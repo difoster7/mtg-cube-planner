@@ -54,7 +54,7 @@ Five small shared components; all pages consume them so styling stays consistent
 
 Every page restyled using tokens + primitives:
 
-- **Cube list:** grid of clickable `Panel` cards (cube name + card count) replacing the
+- **Cube list:** grid of clickable `Panel` cards (cube name + created date) replacing the
   underlined `<ul>`; create-cube form uses `Input` + `Button`.
 - **Cube page:** toolbar with `SegmentedControl` view switcher, styled `Select`s for
   sort/group, dark filter input; exports and nav actions as quiet buttons (tab bar handles
@@ -67,7 +67,8 @@ Every page restyled using tokens + primitives:
   primitives.
 - **Chat sidebar:** dark panel; styled chat bubbles; proposal/timeline elements restyled to
   match.
-- **Print page:** stays light — it renders for paper and opts out of the dark shell.
+- **Print page:** dark like the rest — it is a checklist UI that downloads a server-generated
+  PDF; nothing on the page itself prints.
 
 ## 5. Verification
 
@@ -78,4 +79,4 @@ Every page restyled using tokens + primitives:
 
 - No new dependencies (no shadcn/Radix/fonts).
 - No layout or feature changes beyond those listed.
-- No light mode / theme toggle (Print page excepted).
+- No light mode / theme toggle.
