@@ -8,7 +8,7 @@ export function CardColumns({
   onSelect: (row: CubeCard) => void;
 }) {
   return (
-    <div className="flex items-start gap-3 overflow-x-auto pb-4">
+    <div className="isolate flex items-start gap-3 overflow-x-auto pb-4">
       {groups.map((group) => (
         <div key={group.key} className="w-56 shrink-0">
           <h2 className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-ink-muted">

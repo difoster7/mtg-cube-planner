@@ -176,7 +176,7 @@ export function ChatSidebar({
   }
 
   return (
-    <aside className="fixed right-0 top-0 z-20 flex h-full w-96 flex-col border-l border-edge bg-surface shadow-xl shadow-black/50">
+    <aside className="fixed right-0 top-0 z-40 flex h-full w-96 flex-col border-l border-edge bg-surface shadow-xl shadow-black/50">
       <div className="flex items-center justify-between border-b border-edge p-3">
         <h2 className="text-sm font-bold">Cube agent</h2>
         <button
