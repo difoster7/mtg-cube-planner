@@ -31,7 +31,7 @@ hardcode raw palette values.
 
 ## 2. App shell
 
-New shell component wrapping all routes (except Print):
+New shell component wrapping all routes:
 
 - Sticky top bar: "Cube Planner" wordmark left, "All cubes" link right.
 - Cube-scoped pages get the cube name plus a tab bar — Cards · Analysis · Draft · Import ·
@@ -60,7 +60,8 @@ Every page restyled using tokens + primitives:
   sort/group, dark filter input; exports and nav actions as quiet buttons (tab bar handles
   section nav).
 - **Card displays:** grid/columns images get hover lift — slight scale, amber ring, shadow.
-  `CardTable` becomes a dark data table with row hover and sticky group headers.
+  `CardTable` becomes a dark data table with row hover and group header rows (not sticky —
+  they would fight the sticky app header).
 - **Draft page:** pack grid visually primary; pool panel becomes a side `Panel`; picks use
   the same hover treatment.
 - **Card detail sidebar:** dark panel; tags as dark chips; board toggle + actions use
