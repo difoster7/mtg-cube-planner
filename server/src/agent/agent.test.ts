@@ -62,9 +62,11 @@ describe('runAgentTurn', () => {
     expect(options.maxTurns).toBe(8);
     expect([...(options.allowedTools ?? [])].sort()).toEqual([
       'mcp__cube__get_cube',
+      'mcp__cube__get_notes',
       'mcp__cube__lookup_card',
       'mcp__cube__propose_add',
       'mcp__cube__propose_cut',
+      'mcp__cube__propose_notes',
       'mcp__cube__propose_package',
       'mcp__cube__propose_tags',
       'mcp__cube__search_scryfall'

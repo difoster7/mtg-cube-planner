@@ -28,6 +28,10 @@ export const listCubes = () => req<Cube[]>('/api/cubes');
 export const createCube = (name: string) =>
   req<Cube>('/api/cubes', { method: 'POST', body: JSON.stringify({ name }) });
 export const getCube = (id: number) => req<Cube>(`/api/cubes/${id}`);
+export const deleteCube = (id: number) =>
+  req<void>(`/api/cubes/${id}`, { method: 'DELETE' });
+export const updateCubeNotes = (id: number, notes: string) =>
+  req<Cube>(`/api/cubes/${id}`, { method: 'PATCH', body: JSON.stringify({ notes }) });
 export const listCubeCards = (cubeId: number) => req<CubeCard[]>(`/api/cubes/${cubeId}/cards`);
 export const addCardByName = (cubeId: number, name: string) =>
   req<CubeCard>(`/api/cubes/${cubeId}/cards`, { method: 'POST', body: JSON.stringify({ name }) });

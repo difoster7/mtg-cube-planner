@@ -36,6 +36,13 @@
       "when": 1783388176310,
       "tag": "0004_spooky_vivisector",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1783658638220,
+      "tag": "0005_little_wildside",
+      "breakpoints": true
     }
   ]
 }

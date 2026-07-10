@@ -17,10 +17,12 @@ interface LiveTurn {
 
 const TOOL_LABELS: Record<string, string> = {
   get_cube: 'Reading cube…',
+  get_notes: 'Reading notes…',
   lookup_card: 'Looking up card…',
   search_scryfall: 'Searching Scryfall…',
   propose_add: 'Proposing additions…',
   propose_cut: 'Proposing cuts…',
+  propose_notes: 'Proposing notes edit…',
   propose_package: 'Proposing a package…',
   propose_tags: 'Proposing tags…'
 };
@@ -36,10 +38,13 @@ function proposalLabel(p: AgentProposal): string {
       return `Package "${p.theme}" · ${p.cards.length} card${p.cards.length === 1 ? '' : 's'}`;
     case 'tag':
       return `Tag [${p.tags.join(', ')}] · ${p.cards.length} card${p.cards.length === 1 ? '' : 's'}`;
+    case 'notes':
+      return 'Edit cube notes';
   }
 }
 
 function proposalCardNames(p: AgentProposal): { name: string; reason?: string }[] {
+  if (p.kind === 'notes') return [];
   return p.kind === 'tag' ? p.cards.map((name) => ({ name })) : p.cards;
 }
 
@@ -230,16 +235,27 @@ export function ChatSidebar({
                     className="mr-6 rounded-lg border border-accent/40 bg-accent/10 px-3 py-2"
                   >
                     <p className="font-semibold">{proposalLabel(item.proposal)}</p>
-                    <ul className="mt-1 list-disc pl-5">
-                      {proposalCardNames(item.proposal).map((cardRef) => (
-                        <li key={cardRef.name}>
-                          {cardRef.name}
-                          {cardRef.reason && (
-                            <span className="text-ink-muted"> — {cardRef.reason}</span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+                    {item.proposal.kind === 'notes' ? (
+                      <>
+                        {item.proposal.summary && (
+                          <p className="mt-1 text-ink-muted">{item.proposal.summary}</p>
+                        )}
+                        <pre className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg bg-base/60 p-2 text-xs">
+                          {item.proposal.notes}
+                        </pre>
+                      </>
+                    ) : (
+                      <ul className="mt-1 list-disc pl-5">
+                        {proposalCardNames(item.proposal).map((cardRef) => (
+                          <li key={cardRef.name}>
+                            {cardRef.name}
+                            {cardRef.reason && (
+                              <span className="text-ink-muted"> — {cardRef.reason}</span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     {item.status === 'pending' ? (
                       <div className="mt-2 flex gap-2">
                         <button

@@ -20,6 +20,7 @@ export interface Cube {
   id: number;
   name: string;
   description: string;
+  notes: string;
   createdAt: string;
 }
 

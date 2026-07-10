@@ -4,7 +4,7 @@ import { createSdkMcpServer, tool } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentProposal, ProposalCard } from '@cube/shared';
 import { resolveCard, toCardData } from '../cards';
 import type { Db } from '../db/index';
-import { cards, cubeCards } from '../db/schema';
+import { cards, cubeCards, cubes } from '../db/schema';
 import { fetchCardByName, searchScryfall } from '../scryfall/client';
 import { cardTagsForCube } from '../tags';
 
@@ -66,6 +66,14 @@ export function createToolHandlers(
       });
     },
     search_scryfall: async ({ query }: { query: string }) => JSON.stringify(await search(query)),
+    get_notes: async () => {
+      const cube = db.select().from(cubes).where(eq(cubes.id, cubeId)).get();
+      return cube?.notes || 'The cube has no notes yet.';
+    },
+    propose_notes: async ({ notes, summary }: { notes: string; summary?: string }) => {
+      proposals.push({ kind: 'notes', notes, summary });
+      return 'Notes proposal recorded; shown to the user for review.';
+    },
     propose_add: async ({ cards: proposed }: { cards: ProposalCard[] }) => {
       proposals.push({ kind: 'add', cards: proposed });
       return PROPOSAL_ACK;
@@ -117,6 +125,18 @@ export function createCubeMcpServer(handlers: ToolHandlers) {
         async (args) => asText(await handlers.search_scryfall(args))
       ),
       tool(
+        'get_notes',
+        'Read the cube\'s notes document (markdown: primer, draft rules, design goals).',
+        {},
+        async () => asText(await handlers.get_notes())
+      ),
+      tool(
+        'propose_notes',
+        'Propose replacing the cube\'s notes document with new markdown content. Always pass the FULL new document (read the current notes first and preserve what should stay). The user reviews before it is saved.',
+        { notes: z.string(), summary: z.string().optional() },
+        async (args) => asText(await handlers.propose_notes(args))
+      ),
+      tool(
         'propose_add',
         'Propose adding cards to the cube. The user reviews and accepts or rejects; you never change the cube directly.',
         { cards: cardListShape },
@@ -146,10 +166,12 @@ export function createCubeMcpServer(handlers: ToolHandlers) {
 
 export const CUBE_TOOL_NAMES = [
   'get_cube',
+  'get_notes',
   'lookup_card',
   'search_scryfall',
   'propose_add',
   'propose_cut',
+  'propose_notes',
   'propose_package',
   'propose_tags'
 ].map((n) => `mcp__cube__${n}`);

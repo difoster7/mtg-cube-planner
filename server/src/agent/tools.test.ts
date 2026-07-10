@@ -62,6 +62,28 @@ describe('cube tool handlers', () => {
     expect(out).toContain('Tendrils of Agony');
   });
 
+  it('get_notes returns cube notes or a placeholder', async () => {
+    const db = createDb(':memory:');
+    const cube = db
+      .insert(cubes)
+      .values({ name: 'Notes Cube', notes: '# Primer\nAggro is good.' })
+      .returning()
+      .get();
+    const h = createToolHandlers(db, cube.id, []);
+    expect(await h.get_notes()).toBe('# Primer\nAggro is good.');
+
+    const empty = db.insert(cubes).values({ name: 'Empty' }).returning().get();
+    const h2 = createToolHandlers(db, empty.id, []);
+    expect(await h2.get_notes()).toContain('no notes');
+  });
+
+  it('propose_notes records a notes proposal', async () => {
+    const { h, proposals } = handlers();
+    const msg = await h.propose_notes({ notes: '# New primer', summary: 'Rewrote intro' });
+    expect(msg).toMatch(/recorded/i);
+    expect(proposals).toEqual([{ kind: 'notes', notes: '# New primer', summary: 'Rewrote intro' }]);
+  });
+
   it('propose tools accumulate proposals and confirm', async () => {
     const { h, proposals } = handlers();
     const msg = await h.propose_package({
@@ -80,12 +102,14 @@ describe('cube tool handlers', () => {
 });
 
 describe('CUBE_TOOL_NAMES', () => {
-  it('lists all 7 namespaced tools', () => {
+  it('lists all 9 namespaced tools', () => {
     expect([...CUBE_TOOL_NAMES].sort()).toEqual([
       'mcp__cube__get_cube',
+      'mcp__cube__get_notes',
       'mcp__cube__lookup_card',
       'mcp__cube__propose_add',
       'mcp__cube__propose_cut',
+      'mcp__cube__propose_notes',
       'mcp__cube__propose_package',
       'mcp__cube__propose_tags',
       'mcp__cube__search_scryfall'

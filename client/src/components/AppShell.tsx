@@ -3,6 +3,7 @@ import { Link, NavLink, useMatch } from 'react-router-dom';
 
 const CUBE_TABS = [
   { to: '', label: 'Cards', end: true },
+  { to: '/notes', label: 'Notes' },
   { to: '/analysis', label: 'Analysis' },
   { to: '/draft', label: 'Draft' },
   { to: '/import', label: 'Import' },

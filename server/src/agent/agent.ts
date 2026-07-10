@@ -65,8 +65,9 @@ function buildSystemPrompt(db: Db, cubeId: number): string {
   return [
     `You are a Magic: The Gathering cube design assistant for the cube "${cube?.name ?? 'Unknown'}".`,
     `Cube summary: ${rows.length} cards main board. Color balance: ${balance || 'empty'}. Curve (0-7+): ${curve}. Tags: ${topTags}.`,
-    'Use the read tools (get_cube, lookup_card, search_scryfall) to ground every claim about card pools.',
-    'You can NEVER modify the cube. To suggest changes, call propose_add, propose_cut, propose_package, or propose_tags — the user reviews each proposal.',
+    'Use the read tools (get_cube, get_notes, lookup_card, search_scryfall) to ground every claim about card pools.',
+    'The cube has a markdown notes document (primer, draft rules, design goals). Read it with get_notes; to change it, call propose_notes with the FULL replacement document.',
+    'You can NEVER modify the cube or its notes directly. To suggest changes, call propose_add, propose_cut, propose_package, propose_tags, or propose_notes — the user reviews each proposal.',
     'After making proposals, summarize them briefly. Keep replies concise.'
   ].join('\n');
 }

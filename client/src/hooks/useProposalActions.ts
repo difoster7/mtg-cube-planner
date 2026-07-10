@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { AgentProposal, CubeCard } from '@cube/shared';
-import { addCardTag, importCards, removeCubeCard, resolveCards } from '../api';
+import { addCardTag, importCards, removeCubeCard, resolveCards, updateCubeNotes } from '../api';
 
 export function useProposalActions(cubeId: number, cards: CubeCard[] | undefined) {
   const queryClient = useQueryClient();
@@ -15,6 +15,11 @@ export function useProposalActions(cubeId: number, cards: CubeCard[] | undefined
     (cards ?? []).find((r) => r.card.name.toLowerCase() === name.toLowerCase());
 
   return async (proposal: AgentProposal): Promise<void> => {
+    if (proposal.kind === 'notes') {
+      await updateCubeNotes(cubeId, proposal.notes);
+      queryClient.invalidateQueries({ queryKey: ['cube', cubeId] });
+      return;
+    }
     if (proposal.kind === 'add' || proposal.kind === 'package') {
       const names = proposal.cards.map((c) => c.name);
       const { resolved } = await resolveCards(names);

@@ -1,0 +1,1 @@
+ALTER TABLE `cubes` ADD `notes` text DEFAULT '' NOT NULL;

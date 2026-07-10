@@ -13,6 +13,7 @@ import { DraftPage } from './pages/DraftPage';
 import { DraftSetupPage } from './pages/DraftSetupPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { ImportPage } from './pages/ImportPage';
+import { NotesPage } from './pages/NotesPage';
 import { PrintPage } from './pages/PrintPage';
 
 export default function App() {
@@ -24,6 +25,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<CubeListPage />} />
         <Route path="/cubes/:id" element={<CubePage />} />
+        <Route path="/cubes/:id/notes" element={<NotesPage />} />
         <Route path="/cubes/:id/import" element={<ImportPage />} />
         <Route path="/cubes/:id/history" element={<HistoryPage />} />
         <Route path="/cubes/:id/analysis" element={<AnalysisPage />} />

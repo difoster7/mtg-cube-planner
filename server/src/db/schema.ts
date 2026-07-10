@@ -29,6 +29,7 @@ export const cubes = sqliteTable('cubes', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
+  notes: text('notes').notNull().default(''),
   createdAt: text('created_at')
     .notNull()
     .default(sql`(datetime('now'))`)

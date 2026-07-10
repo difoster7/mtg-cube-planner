@@ -28,6 +28,18 @@ export function cubesRoutes(db: Db) {
     return row ? c.json(row) : c.json({ error: 'cube not found' }, 404);
   });
 
+  app.patch('/:id', async (c) => {
+    const body = await c.req.json<{ notes?: string }>();
+    if (typeof body.notes !== 'string') return c.json({ error: 'notes must be a string' }, 400);
+    const row = db
+      .update(cubes)
+      .set({ notes: body.notes })
+      .where(eq(cubes.id, Number(c.req.param('id'))))
+      .returning()
+      .get();
+    return row ? c.json(row) : c.json({ error: 'cube not found' }, 404);
+  });
+
   app.delete('/:id', (c) => {
     const result = db
       .delete(cubes)
