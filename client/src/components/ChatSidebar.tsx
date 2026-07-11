@@ -50,24 +50,30 @@ function proposalCardNames(p: AgentProposal): { name: string; reason?: string }[
 }
 
 function CardRef({ name, imageByName }: { name: string; imageByName: Map<string, string> }) {
-  const [hovered, setHovered] = useState(false);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const known = imageByName.get(name.toLowerCase());
   const { data } = useQuery({
     queryKey: ['card-preview', name.toLowerCase()],
     queryFn: () => getCardPreview(name),
-    enabled: hovered && !known,
+    enabled: !!anchor && !known,
     staleTime: Infinity,
     retry: false
   });
   const image = known ?? data?.imageNormal;
+  // w-64 preview at the 63/88 card aspect is ~358px tall; keep it inside the viewport
+  const top = anchor ? Math.max(8, Math.min(anchor.top, window.innerHeight - 366)) : 0;
   return (
     <span
-      onMouseEnter={() => setHovered(true)}
-      className="group relative font-semibold text-accent"
+      onMouseEnter={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}
+      onMouseLeave={() => setAnchor(null)}
+      className="font-semibold text-accent"
     >
       {name}
-      {image && (
-        <span className="pointer-events-none absolute bottom-full left-0 z-30 hidden w-64 group-hover:block">
+      {anchor && image && (
+        <span
+          className="pointer-events-none fixed z-50 w-64"
+          style={{ top, right: window.innerWidth - anchor.left + 8 }}
+        >
           <img src={image} alt={name} className="w-64 rounded-lg shadow-xl" />
         </span>
       )}

@@ -237,4 +237,35 @@ describe('ChatSidebar', () => {
       sessionId: 's1'
     });
   });
+
+  it('shows hover previews in a fixed popup that clears on unhover', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        return sseResponse([
+          {
+            event: 'done',
+            data: { reply: 'Add [[Lightning Bolt]].', proposals: [], sessionId: 's1' }
+          }
+        ]);
+      }
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.type(input, 'hi{Enter}');
+
+    const name = await screen.findByText('Lightning Bolt');
+    await userEvent.hover(name);
+    const img = screen.getByAltText('Lightning Bolt');
+    const popup = img.parentElement!;
+    expect(popup.className).toContain('fixed');
+    expect(popup.style.right).toMatch(/px$/);
+
+    await userEvent.unhover(name);
+    expect(screen.queryByAltText('Lightning Bolt')).not.toBeInTheDocument();
+  });
 });
