@@ -79,3 +79,17 @@ describe('matchesFilter', () => {
     expect(matchesFilter(card(), ['Burn'], parseFilter('tag:burn t:creature'))).toBe(false);
   });
 });
+
+describe('oracle clause', () => {
+  it('parses o: and oracle: into oracle clauses', () => {
+    expect(parseFilter('o:myriad')).toEqual([{ kind: 'oracle', value: 'myriad' }]);
+    expect(parseFilter('oracle:"draw a card"')).toEqual([{ kind: 'oracle', value: 'draw a card' }]);
+  });
+
+  it('matches oracle text case-insensitively', () => {
+    const myriad = card({ oracleText: 'Myriad (When this creature attacks…)' });
+    expect(matchesFilter(myriad, [], parseFilter('o:myriad'))).toBe(true);
+    expect(matchesFilter(card({ oracleText: 'Flying' }), [], parseFilter('o:myriad'))).toBe(false);
+    expect(matchesFilter(card({ oracleText: 'You may draw a card.' }), [], parseFilter('o:"draw a card"'))).toBe(true);
+  });
+});

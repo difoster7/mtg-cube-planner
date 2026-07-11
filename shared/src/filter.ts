@@ -9,7 +9,8 @@ export type FilterClause =
   | { kind: 'mv'; op: NumOp; value: number }
   | { kind: 'tag'; value: string }
   | { kind: 'rarity'; value: string }
-  | { kind: 'set'; value: string };
+  | { kind: 'set'; value: string }
+  | { kind: 'oracle'; value: string };
 
 const TOKEN = /[A-Za-z]+(?:<=|>=|<|>|=|:)(?:"[^"]*"|[^\s"]+)|"[^"]*"|\S+/g;
 
@@ -50,6 +51,9 @@ export function parseFilter(input: string): FilterClause[] {
       case 's':
       case 'set':
         return { kind: 'set', value };
+      case 'o':
+      case 'oracle':
+        return { kind: 'oracle', value };
       default:
         return { kind: 'name', value };
     }
@@ -96,6 +100,8 @@ export function matchesFilter(
         return card.rarity.toLowerCase() === clause.value.toLowerCase();
       case 'set':
         return card.set.toLowerCase() === clause.value.toLowerCase();
+      case 'oracle':
+        return card.oracleText.toLowerCase().includes(clause.value.toLowerCase());
     }
   });
 }
