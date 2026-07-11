@@ -47,7 +47,7 @@ export function FilterBar({
       <Input
         value={query}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Filter: t:creature mv<=2 c:w tag:removal"
+        placeholder="Filter: t:creature mv<=2 c:w tag:removal o:myriad"
         className="w-full"
       />
       <div className="flex flex-wrap items-center gap-1">
