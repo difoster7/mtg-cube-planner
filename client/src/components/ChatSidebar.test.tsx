@@ -40,7 +40,10 @@ function renderSidebar(onAccept?: (p: AgentProposal) => Promise<void>) {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+});
 
 describe('ChatSidebar', () => {
   it('prompts for a token and saves it', async () => {
