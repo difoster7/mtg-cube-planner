@@ -297,4 +297,44 @@ describe('ChatSidebar', () => {
     await userEvent.hover(screen.getByText('Lightning Bolt'));
     expect(screen.getByAltText('Lightning Bolt')).toHaveAttribute('src', 'http://img');
   });
+
+  it('lets the user edit the package tag before accepting', async () => {
+    const acceptSpy = vi.fn().mockResolvedValue(undefined);
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        return sseResponse([
+          {
+            event: 'done',
+            data: {
+              reply: 'ok',
+              proposals: [{ kind: 'package', theme: 'Dragons', cards: [{ name: 'Dragonstorm' }] }],
+              sessionId: 's1'
+            }
+          }
+        ]);
+      }
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar(acceptSpy);
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.type(input, 'hi{Enter}');
+
+    const tagInput = await screen.findByDisplayValue('Dragons');
+    await userEvent.clear(tagInput);
+    await userEvent.type(tagInput, 'Storm');
+    await userEvent.click(screen.getByRole('button', { name: /accept/i }));
+
+    await waitFor(() =>
+      expect(acceptSpy).toHaveBeenCalledWith({
+        kind: 'package',
+        theme: 'Storm',
+        cards: [{ name: 'Dragonstorm' }]
+      })
+    );
+    expect(screen.queryByDisplayValue('Storm')).not.toBeInTheDocument();
+  });
 });

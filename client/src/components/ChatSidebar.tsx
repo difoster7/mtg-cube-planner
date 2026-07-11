@@ -8,7 +8,12 @@ import { Markdown } from './Markdown';
 type ChatItem =
   | { type: 'user'; content: string }
   | { type: 'assistant'; content: string }
-  | { type: 'proposal'; proposal: AgentProposal; status: 'pending' | 'accepted' | 'rejected' };
+  | {
+      type: 'proposal';
+      proposal: AgentProposal;
+      status: 'pending' | 'accepted' | 'rejected';
+      tag?: string;
+    };
 
 interface LiveTurn {
   thinking: string;
@@ -135,7 +140,13 @@ export function ChatSidebar({
         ...list,
         { type: 'assistant', content: result.reply },
         ...result.proposals.map(
-          (proposal) => ({ type: 'proposal', proposal, status: 'pending' }) as const
+          (proposal) =>
+            ({
+              type: 'proposal',
+              proposal,
+              status: 'pending',
+              tag: proposal.kind === 'package' ? proposal.theme : undefined
+            }) as const
         )
       ]);
     },
@@ -154,7 +165,11 @@ export function ChatSidebar({
   const resolve = async (index: number, accept: boolean) => {
     const item = items[index];
     if (!item || item.type !== 'proposal' || item.status !== 'pending') return;
-    if (accept && onAccept) await onAccept(item.proposal);
+    const proposal =
+      item.proposal.kind === 'package'
+        ? { ...item.proposal, theme: item.tag ?? item.proposal.theme }
+        : item.proposal;
+    if (accept && onAccept) await onAccept(proposal);
     setItems((list) =>
       list.map((it, i) =>
         i === index && it.type === 'proposal'
@@ -251,6 +266,24 @@ export function ChatSidebar({
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {item.proposal.kind === 'package' && item.status === 'pending' && (
+                      <label className="mt-2 block text-xs text-ink-muted">
+                        Tag to apply (leave empty for none)
+                        <input
+                          value={item.tag ?? ''}
+                          onChange={(e) =>
+                            setItems((list) =>
+                              list.map((it, j) =>
+                                j === i && it.type === 'proposal'
+                                  ? { ...it, tag: e.target.value }
+                                  : it
+                              )
+                            )
+                          }
+                          className="mt-1 w-full rounded-lg border border-edge bg-base px-2 py-1 text-sm text-ink focus:border-accent focus:outline-none"
+                        />
+                      </label>
                     )}
                     {item.status === 'pending' ? (
                       <div className="mt-2 flex gap-2">

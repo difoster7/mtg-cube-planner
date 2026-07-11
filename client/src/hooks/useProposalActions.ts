@@ -34,7 +34,10 @@ export function useProposalActions(cubeId: number, cards: CubeCard[] | undefined
       if (entries.length) {
         await importCards(cubeId, {
           entries,
-          tags: proposal.kind === 'package' ? [proposal.theme] : []
+          tags:
+            proposal.kind === 'package' && proposal.theme.trim()
+              ? [proposal.theme.trim()]
+              : []
         });
       }
     } else if (proposal.kind === 'cut') {
