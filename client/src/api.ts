@@ -39,6 +39,10 @@ export const removeCubeCard = (cubeId: number, rowId: number) =>
   req<void>(`/api/cubes/${cubeId}/cards/${rowId}`, { method: 'DELETE' });
 export const autocomplete = (q: string) =>
   req<string[]>(`/api/scryfall/autocomplete?q=${encodeURIComponent(q)}`);
+export const getCardPreview = (name: string) =>
+  req<{ name: string; imageNormal: string }>(
+    `/api/scryfall/card?name=${encodeURIComponent(name)}`
+  );
 export const listTags = (cubeId: number) => req<Tag[]>(`/api/cubes/${cubeId}/tags`);
 export const addCardTag = (cubeId: number, rowId: number, name: string) =>
   req<Tag>(`/api/cubes/${cubeId}/cards/${rowId}/tags`, {

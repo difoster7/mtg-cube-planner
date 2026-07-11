@@ -1,6 +1,19 @@
+import type { ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 
-export function Markdown({ text }: { text: string }) {
+const CARD_REF = /\[\[([^[\]]+)\]\]/g;
+const CARD_HREF = '#cardref-';
+
+export function Markdown({
+  text,
+  renderCardRef
+}: {
+  text: string;
+  renderCardRef?: (name: string) => ReactNode;
+}) {
+  const processed = renderCardRef
+    ? text.replace(CARD_REF, (_, name: string) => `[${name}](${CARD_HREF}${encodeURIComponent(name)})`)
+    : text;
   return (
     <ReactMarkdown
       components={{
@@ -11,7 +24,12 @@ export function Markdown({ text }: { text: string }) {
         p: (props) => <p className="my-2 leading-relaxed" {...props} />,
         ul: (props) => <ul className="my-2 list-disc space-y-1 pl-6" {...props} />,
         ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-6" {...props} />,
-        a: (props) => <a className="text-accent hover:underline" {...props} />,
+        a: ({ href, ...props }) =>
+          renderCardRef && href?.startsWith(CARD_HREF) ? (
+            <>{renderCardRef(decodeURIComponent(href.slice(CARD_HREF.length)))}</>
+          ) : (
+            <a className="text-accent hover:underline" href={href} {...props} />
+          ),
         code: (props) => <code className="rounded bg-raised px-1 py-0.5 text-[0.9em]" {...props} />,
         pre: (props) => <pre className="my-3 overflow-x-auto rounded-lg bg-raised p-3 text-sm" {...props} />,
         blockquote: (props) => (
@@ -20,7 +38,7 @@ export function Markdown({ text }: { text: string }) {
         hr: (props) => <hr className="my-4 border-edge" {...props} />
       }}
     >
-      {text}
+      {processed}
     </ReactMarkdown>
   );
 }

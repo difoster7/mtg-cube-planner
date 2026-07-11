@@ -58,6 +58,7 @@ describe('runAgentTurn', () => {
     expect(prompt).toBe('hi');
     expect(options.systemPrompt).toContain('Test Cube');
     expect(options.systemPrompt).toContain('1 cards');
+    expect(options.systemPrompt).toContain('[[Lightning Bolt]]');
     expect(options.model).toBe('opus');
     expect(options.maxTurns).toBe(8);
     expect([...(options.allowedTools ?? [])].sort()).toEqual([

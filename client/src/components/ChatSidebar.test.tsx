@@ -33,7 +33,6 @@ function renderSidebar(onAccept?: (p: AgentProposal) => Promise<void>) {
     <QueryClientProvider client={client}>
       <ChatSidebar
         cubeId={1}
-        cardNames={['Lightning Bolt']}
         imageByName={new Map([['lightning bolt', 'http://img']])}
         onAccept={onAccept}
       />
@@ -126,6 +125,55 @@ describe('ChatSidebar', () => {
     await userEvent.click(screen.getByRole('button', { name: /accept/i }));
     await waitFor(() => expect(screen.getByText(/accepted/i)).toBeInTheDocument());
     expect(acceptSpy).toHaveBeenCalledWith({ kind: 'add', cards: [{ name: 'Lightning Bolt' }] });
+  });
+
+  it('renders assistant replies as markdown with [[card]] previews', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        return sseResponse([
+          {
+            event: 'done',
+            data: {
+              reply: 'Try **splashy** finishers: [[Lightning Bolt]] or [[Dragonstorm]].',
+              proposals: [],
+              sessionId: 's1'
+            }
+          }
+        ]);
+      }
+      if (url === '/api/scryfall/card?name=Dragonstorm')
+        return jsonResponse({ name: 'Dragonstorm', imageNormal: 'http://img/dragonstorm.jpg' });
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.type(input, 'what to add?{Enter}');
+
+    // markdown: ** renders as <strong>, not literal asterisks
+    const strong = await screen.findByText('splashy');
+    expect(strong.tagName).toBe('STRONG');
+    expect(screen.queryByText(/\*\*/)).not.toBeInTheDocument();
+
+    // [[...]] renders as a card ref without the brackets
+    const bolt = screen.getByText('Lightning Bolt');
+    expect(screen.queryByText(/\[\[/)).not.toBeInTheDocument();
+
+    // in-cube card: image comes from imageByName, no lookup fetch
+    await userEvent.hover(bolt);
+    expect(screen.getByAltText('Lightning Bolt')).toHaveAttribute('src', 'http://img');
+    expect(
+      fetchMock.mock.calls.some(([u]) => String(u).includes('scryfall/card') && String(u).includes('Lightning'))
+    ).toBe(false);
+
+    // unknown card: hover fetches the preview from the server
+    await userEvent.hover(screen.getByText('Dragonstorm'));
+    await waitFor(() =>
+      expect(screen.getByAltText('Dragonstorm')).toHaveAttribute('src', 'http://img/dragonstorm.jpg')
+    );
   });
 
   it('keeps proposals inline in the timeline', async () => {

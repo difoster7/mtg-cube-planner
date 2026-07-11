@@ -34,7 +34,7 @@ export function createApp(db: Db, deps: AppDeps = {}) {
   app.route('/api/settings', settingsRoutes(db));
   app.route('/api/cubes', agentRoutes(db, { runQuery: deps.runQuery, fetcher: deps.fetchCard }));
   app.route('/api/cubes', proxiesRoutes(db, deps.fetchImage));
-  app.route('/api/scryfall', scryfallRoutes(deps.autocomplete));
+  app.route('/api/scryfall', scryfallRoutes(deps.autocomplete, deps.fetchCard));
   app.all('/api/*', (c) => c.json({ error: 'not found' }, 404));
   app.use('*', serveStatic({ root: '../client/dist' }));
   app.get('*', serveStatic({ path: '../client/dist/index.html' }));

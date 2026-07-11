@@ -45,12 +45,9 @@ function CubeAgent({ cubeId }: { cubeId: number }) {
     queryFn: () => listCubeCards(cubeId)
   });
   const onAccept = useProposalActions(cubeId, cards);
-  const names = useMemo(() => [...new Set((cards ?? []).map((r) => r.card.name))], [cards]);
   const imageByName = useMemo(
     () => new Map((cards ?? []).map((r) => [r.card.name.toLowerCase(), r.card.imageNormal])),
     [cards]
   );
-  return (
-    <ChatSidebar cubeId={cubeId} cardNames={names} imageByName={imageByName} onAccept={onAccept} />
-  );
+  return <ChatSidebar cubeId={cubeId} imageByName={imageByName} onAccept={onAccept} />;
 }

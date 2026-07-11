@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { AgentProposal } from '@cube/shared';
-import { agentChat, getAgentSettings, setAgentToken } from '../api';
+import { agentChat, getAgentSettings, getCardPreview, setAgentToken } from '../api';
 import { agentBus } from '../agentBus';
+import { Markdown } from './Markdown';
 
 type ChatItem =
   | { type: 'user'; content: string }
@@ -48,49 +49,38 @@ function proposalCardNames(p: AgentProposal): { name: string; reason?: string }[
   return p.kind === 'tag' ? p.cards.map((name) => ({ name })) : p.cards;
 }
 
-function CardRefText({
-  text,
-  cardNames,
-  imageByName
-}: {
-  text: string;
-  cardNames: string[];
-  imageByName: Map<string, string>;
-}) {
-  if (!cardNames.length) return <>{text}</>;
-  const escaped = [...cardNames]
-    .sort((a, b) => b.length - a.length)
-    .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const parts = text.split(new RegExp(`(${escaped.join('|')})`, 'gi'));
-  const lookup = new Set(cardNames.map((n) => n.toLowerCase()));
+function CardRef({ name, imageByName }: { name: string; imageByName: Map<string, string> }) {
+  const [hovered, setHovered] = useState(false);
+  const known = imageByName.get(name.toLowerCase());
+  const { data } = useQuery({
+    queryKey: ['card-preview', name.toLowerCase()],
+    queryFn: () => getCardPreview(name),
+    enabled: hovered && !known,
+    staleTime: Infinity,
+    retry: false
+  });
+  const image = known ?? data?.imageNormal;
   return (
-    <>
-      {parts.map((part, i) => {
-        const image = imageByName.get(part.toLowerCase());
-        if (!lookup.has(part.toLowerCase())) return <span key={i}>{part}</span>;
-        return (
-          <span key={i} className="group relative font-semibold text-accent">
-            {part}
-            {image && (
-              <span className="pointer-events-none absolute bottom-full left-0 z-30 hidden w-64 group-hover:block">
-                <img src={image} alt={part} className="w-64 rounded-lg shadow-xl" />
-              </span>
-            )}
-          </span>
-        );
-      })}
-    </>
+    <span
+      onMouseEnter={() => setHovered(true)}
+      className="group relative font-semibold text-accent"
+    >
+      {name}
+      {image && (
+        <span className="pointer-events-none absolute bottom-full left-0 z-30 hidden w-64 group-hover:block">
+          <img src={image} alt={name} className="w-64 rounded-lg shadow-xl" />
+        </span>
+      )}
+    </span>
   );
 }
 
 export function ChatSidebar({
   cubeId,
-  cardNames = [],
   imageByName = new Map(),
   onAccept
 }: {
   cubeId: number;
-  cardNames?: string[];
   imageByName?: Map<string, string>;
   onAccept?: (proposal: AgentProposal) => Promise<void>;
 }) {
@@ -289,10 +279,9 @@ export function ChatSidebar({
                   }`}
                 >
                   {item.type === 'assistant' ? (
-                    <CardRefText
+                    <Markdown
                       text={item.content}
-                      cardNames={cardNames}
-                      imageByName={imageByName}
+                      renderCardRef={(name) => <CardRef name={name} imageByName={imageByName} />}
                     />
                   ) : (
                     item.content
@@ -313,7 +302,10 @@ export function ChatSidebar({
                   </p>
                 )}
                 {live.text ? (
-                  <p className="whitespace-pre-wrap">{live.text}</p>
+                  <Markdown
+                    text={live.text}
+                    renderCardRef={(name) => <CardRef name={name} imageByName={imageByName} />}
+                  />
                 ) : (
                   !live.tools.length && !live.thinking && (
                     <p className="text-ink-muted">Thinking…</p>

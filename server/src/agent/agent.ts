@@ -68,7 +68,8 @@ function buildSystemPrompt(db: Db, cubeId: number): string {
     'Use the read tools (get_cube, get_notes, lookup_card, search_scryfall) to ground every claim about card pools.',
     'The cube has a markdown notes document (primer, draft rules, design goals). Read it with get_notes; to change it, call propose_notes with the FULL replacement document.',
     'You can NEVER modify the cube or its notes directly. To suggest changes, call propose_add, propose_cut, propose_package, propose_tags, or propose_notes — the user reviews each proposal.',
-    'After making proposals, summarize them briefly. Keep replies concise.'
+    'After making proposals, summarize them briefly. Keep replies concise.',
+    'Replies render as markdown. Whenever you mention a specific card by name, wrap it in double brackets like [[Lightning Bolt]] so the UI can show a card preview.'
   ].join('\n');
 }
 
