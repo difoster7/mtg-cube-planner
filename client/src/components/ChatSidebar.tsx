@@ -103,6 +103,7 @@ export function ChatSidebar({
   const [sessionId, setSessionId] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const { data: agentSettings } = useQuery({
     queryKey: ['agent-settings'],
@@ -159,6 +160,7 @@ export function ChatSidebar({
     setItems((list) => [...list, { type: 'user', content }]);
     setLive({ thinking: '', text: '', tools: [] });
     setInput('');
+    if (inputRef.current) inputRef.current.style.height = 'auto';
     send.mutate(content);
   };
 
@@ -314,7 +316,9 @@ export function ChatSidebar({
                 <div
                   key={i}
                   className={`rounded-lg px-3 py-2 ${
-                    item.type === 'user' ? 'ml-6 bg-raised' : 'mr-6 border border-edge bg-base/60'
+                    item.type === 'user'
+                      ? 'ml-6 whitespace-pre-wrap bg-raised'
+                      : 'mr-6 border border-edge bg-base/60'
                   }`}
                 >
                   {item.type === 'assistant' ? (
@@ -356,14 +360,23 @@ export function ChatSidebar({
             <div ref={bottomRef} />
           </div>
           <div className="border-t border-edge p-3">
-            <input
+            <textarea
+              ref={inputRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') submit();
+              onChange={(e) => {
+                setInput(e.target.value);
+                e.target.style.height = 'auto';
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 128)}px`;
               }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  submit();
+                }
+              }}
+              rows={1}
               placeholder="Ask the agent…"
-              className="w-full rounded-lg border border-edge bg-base px-2 py-1.5 text-sm text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
+              className="max-h-32 w-full resize-none overflow-y-auto rounded-lg border border-edge bg-base px-2 py-1.5 text-sm text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"
             />
           </div>
         </>

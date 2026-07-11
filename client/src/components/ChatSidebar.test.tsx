@@ -359,4 +359,30 @@ describe('ChatSidebar', () => {
     await screen.findByPlaceholderText(/ask the agent/i);
     expect(scrollSpy.mock.calls.length).toBeGreaterThan(before);
   });
+
+  it('Shift+Enter adds a newline, Enter sends the multi-line message', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        return sseResponse([
+          { event: 'done', data: { reply: 'ok', proposals: [], sessionId: 's1' } }
+        ]);
+      }
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.type(input, 'line one{Shift>}{Enter}{/Shift}line two');
+    expect(fetchMock.mock.calls.some(([u]) => u === '/api/cubes/1/agent')).toBe(false);
+
+    await userEvent.type(input, '{Enter}');
+    await waitFor(() => expect(screen.getByText('ok')).toBeInTheDocument());
+    const post = fetchMock.mock.calls.find(
+      ([u, init]) => u === '/api/cubes/1/agent' && init?.method === 'POST'
+    );
+    expect(JSON.parse(post![1]!.body as string).message).toBe('line one\nline two');
+  });
 });
