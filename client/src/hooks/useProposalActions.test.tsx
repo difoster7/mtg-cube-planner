@@ -22,13 +22,14 @@ describe('useProposalActions', () => {
     ['Dragons', ['Dragons']],
     ['   ', []]
   ])('package with theme %j imports with tags %j', async (theme, tags) => {
-    const fetchMock = vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === '/api/cards/resolve')
         return jsonResponse({
           resolved: { Dragonstorm: { scryfallId: 'ds-1' } },
           unresolved: []
         });
-      if (url === '/api/cubes/1/import') return jsonResponse({ added: 1 });
+      if (url === '/api/cubes/1/import' && init?.method === 'POST')
+        return jsonResponse({ added: 1 });
       return jsonResponse({ error: `unexpected ${url}` });
     });
     vi.stubGlobal('fetch', fetchMock);
