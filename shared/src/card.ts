@@ -21,6 +21,7 @@ export interface Cube {
   name: string;
   description: string;
   notes: string;
+  agentInstructions: string;
   createdAt: string;
 }
 

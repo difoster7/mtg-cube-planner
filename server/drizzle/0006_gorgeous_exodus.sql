@@ -1,0 +1,1 @@
+ALTER TABLE `cubes` ADD `agent_instructions` text DEFAULT '' NOT NULL;

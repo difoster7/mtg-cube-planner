@@ -44,4 +44,49 @@ describe('cube CRUD', () => {
     expect((await app.request(`/api/cubes/${id}`, { method: 'DELETE' })).status).toBe(204);
     expect((await app.request(`/api/cubes/${id}`)).status).toBe(404);
   });
+
+  it('PATCH accepts agentInstructions alone and alongside notes', async () => {
+    const app = testApp();
+    const cube = await (await post(app, '/api/cubes', { name: 'C' })).json();
+
+    const solo = await app.request(`/api/cubes/${cube.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ agentInstructions: 'Prefer budget cards.' })
+    });
+    expect(solo.status).toBe(200);
+    const soloBody = await solo.json();
+    expect(soloBody.agentInstructions).toBe('Prefer budget cards.');
+    expect(soloBody.notes).toBe('');
+
+    const both = await app.request(`/api/cubes/${cube.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ notes: 'primer', agentInstructions: '2HG cube.' })
+    });
+    expect(await both.json()).toMatchObject({ notes: 'primer', agentInstructions: '2HG cube.' });
+  });
+
+  it('PATCH 400s when neither field is present or a field is mistyped', async () => {
+    const app = testApp();
+    const cube = await (await post(app, '/api/cubes', { name: 'C' })).json();
+    expect(
+      (
+        await app.request(`/api/cubes/${cube.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({})
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await app.request(`/api/cubes/${cube.id}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ agentInstructions: 5 })
+        })
+      ).status
+    ).toBe(400);
+  });
 });

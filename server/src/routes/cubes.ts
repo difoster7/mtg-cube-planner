@@ -29,11 +29,22 @@ export function cubesRoutes(db: Db) {
   });
 
   app.patch('/:id', async (c) => {
-    const body = await c.req.json<{ notes?: string }>();
-    if (typeof body.notes !== 'string') return c.json({ error: 'notes must be a string' }, 400);
+    const body = await c.req.json<{ notes?: string; agentInstructions?: string }>();
+    const patch: { notes?: string; agentInstructions?: string } = {};
+    if (body.notes !== undefined) {
+      if (typeof body.notes !== 'string') return c.json({ error: 'notes must be a string' }, 400);
+      patch.notes = body.notes;
+    }
+    if (body.agentInstructions !== undefined) {
+      if (typeof body.agentInstructions !== 'string')
+        return c.json({ error: 'agentInstructions must be a string' }, 400);
+      patch.agentInstructions = body.agentInstructions;
+    }
+    if (Object.keys(patch).length === 0)
+      return c.json({ error: 'notes or agentInstructions required' }, 400);
     const row = db
       .update(cubes)
-      .set({ notes: body.notes })
+      .set(patch)
       .where(eq(cubes.id, Number(c.req.param('id'))))
       .returning()
       .get();

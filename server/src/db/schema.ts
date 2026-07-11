@@ -30,6 +30,7 @@ export const cubes = sqliteTable('cubes', {
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   notes: text('notes').notNull().default(''),
+  agentInstructions: text('agent_instructions').notNull().default(''),
   createdAt: text('created_at')
     .notNull()
     .default(sql`(datetime('now'))`)
