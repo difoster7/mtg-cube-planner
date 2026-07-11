@@ -36,11 +36,11 @@ function jsonResponse(body: unknown) {
   });
 }
 
-function renderDetail() {
+function renderDetail(onRemove?: () => void) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <CardDetail row={row} onClose={() => {}} />
+      <CardDetail row={row} onClose={() => {}} onRemove={onRemove} />
     </QueryClientProvider>
   );
 }
@@ -66,5 +66,14 @@ describe('CardDetail', () => {
     const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'PATCH');
     expect(call?.[0]).toBe('/api/cubes/2/cards/1');
     expect(JSON.parse(call?.[1]?.body as string)).toEqual({ board: 'maybe' });
+  });
+
+  it('shows a remove button that calls onRemove', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    const onRemove = vi.fn();
+    renderDetail(onRemove);
+    await userEvent.click(screen.getByRole('button', { name: /remove from cube/i }));
+    expect(onRemove).toHaveBeenCalled();
   });
 });

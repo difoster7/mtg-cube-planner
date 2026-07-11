@@ -75,7 +75,7 @@ export function CubePage() {
   const selected = cards?.find((r) => r.id === selectedId) ?? null;
 
   return (
-    <div className={selected ? 'pr-96' : ''}>
+    <div className={selected ? 'pl-96' : ''}>
       <div className="mb-4 flex items-baseline justify-between">
         <h1 className="text-2xl font-bold tracking-tight">{cube?.name ?? '...'}</h1>
         <div className="flex items-baseline gap-2">
@@ -152,7 +152,12 @@ export function CubePage() {
         />
       )}
       {selected && (
-        <CardDetail key={selected.id} row={selected} onClose={() => setSelectedId(null)} />
+        <CardDetail
+          key={selected.id}
+          row={selected}
+          onClose={() => setSelectedId(null)}
+          onRemove={() => remove.mutate(selected.id)}
+        />
       )}
     </div>
   );

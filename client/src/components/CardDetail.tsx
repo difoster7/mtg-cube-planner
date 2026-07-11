@@ -5,7 +5,7 @@ import { addCardTag, listTags, removeCardTag, updateCubeCard } from '../api';
 import { agentBus } from '../agentBus';
 import { TagChip } from './TagChip';
 
-export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => void }) {
+export function CardDetail({ row, onClose, onRemove }: { row: CubeCard; onClose: () => void; onRemove?: () => void }) {
   const queryClient = useQueryClient();
   const cubeId = row.cubeId;
   const [tagInput, setTagInput] = useState('');
@@ -34,7 +34,7 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
   });
 
   return (
-    <aside className="fixed right-0 top-0 z-40 h-full w-96 overflow-y-auto border-l border-edge bg-surface p-4 shadow-xl shadow-black/50">
+    <aside className="fixed left-0 top-0 z-40 h-full w-96 overflow-y-auto border-r border-edge bg-surface p-4 shadow-xl shadow-black/50">
       <div className="mb-2 flex items-start justify-between gap-2">
         <h2 className="text-lg font-bold">{row.card.name}</h2>
         <button
@@ -72,6 +72,16 @@ export function CardDetail({ row, onClose }: { row: CubeCard; onClose: () => voi
           </button>
         ))}
       </div>
+
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          className="mt-2 block text-sm font-medium text-red-400 transition-colors duration-150 hover:text-red-300"
+        >
+          Remove from cube
+        </button>
+      )}
 
       <button
         type="button"
