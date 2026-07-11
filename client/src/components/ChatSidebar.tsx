@@ -244,7 +244,7 @@ export function ChatSidebar({
                       <ul className="mt-1 list-disc pl-5">
                         {proposalCardNames(item.proposal).map((cardRef) => (
                           <li key={cardRef.name}>
-                            {cardRef.name}
+                            <CardRef name={cardRef.name} imageByName={imageByName} />
                             {cardRef.reason && (
                               <span className="text-ink-muted"> — {cardRef.reason}</span>
                             )}

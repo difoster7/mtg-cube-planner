@@ -268,4 +268,33 @@ describe('ChatSidebar', () => {
     await userEvent.unhover(name);
     expect(screen.queryByAltText('Lightning Bolt')).not.toBeInTheDocument();
   });
+
+  it('renders proposal card names with hover previews', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        return sseResponse([
+          {
+            event: 'done',
+            data: {
+              reply: 'ok',
+              proposals: [{ kind: 'add', cards: [{ name: 'Lightning Bolt', reason: 'efficient' }] }],
+              sessionId: 's1'
+            }
+          }
+        ]);
+      }
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.type(input, 'hi{Enter}');
+
+    await screen.findByText(/add · 1 card/i);
+    await userEvent.hover(screen.getByText('Lightning Bolt'));
+    expect(screen.getByAltText('Lightning Bolt')).toHaveAttribute('src', 'http://img');
+  });
 });
