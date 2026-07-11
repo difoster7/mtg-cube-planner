@@ -4,6 +4,16 @@ import ReactMarkdown from 'react-markdown';
 const CARD_REF = /\[\[([^[\]]+)\]\]/g;
 const CARD_HREF = '#cardref-';
 
+// The [[...]] preprocessor always produces valid encoding, but a hand-written
+// link like [x](#cardref-100%) would make decodeURIComponent throw mid-render.
+function decodeCardName(encoded: string) {
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return encoded;
+  }
+}
+
 export function Markdown({
   text,
   renderCardRef
@@ -26,7 +36,7 @@ export function Markdown({
         ol: (props) => <ol className="my-2 list-decimal space-y-1 pl-6" {...props} />,
         a: ({ href, ...props }) =>
           renderCardRef && href?.startsWith(CARD_HREF) ? (
-            <>{renderCardRef(decodeURIComponent(href.slice(CARD_HREF.length)))}</>
+            <>{renderCardRef(decodeCardName(href.slice(CARD_HREF.length)))}</>
           ) : (
             <a className="text-accent hover:underline" href={href} {...props} />
           ),
