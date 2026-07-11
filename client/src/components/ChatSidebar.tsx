@@ -119,8 +119,8 @@ export function ChatSidebar({
   );
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
-  }, [items, live]);
+    if (open) bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [items, live, open]);
 
   const saveToken = useMutation({
     mutationFn: (token: string) => setAgentToken(token),

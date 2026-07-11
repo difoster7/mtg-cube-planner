@@ -337,4 +337,23 @@ describe('ChatSidebar', () => {
     );
     expect(screen.queryByDisplayValue('Storm')).not.toBeInTheDocument();
   });
+
+  it('scrolls to the bottom when reopened', async () => {
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.click(screen.getByText('✕'));
+    const before = scrollSpy.mock.calls.length;
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    await screen.findByPlaceholderText(/ask the agent/i);
+    expect(scrollSpy.mock.calls.length).toBeGreaterThan(before);
+  });
 });
