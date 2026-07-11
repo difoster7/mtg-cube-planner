@@ -62,7 +62,7 @@ function buildSystemPrompt(db: Db, cubeId: number): string {
       .slice(0, 12)
       .map(([name, count]) => `${name}(${count})`)
       .join(', ') || 'none yet';
-  return [
+  const lines = [
     `You are a Magic: The Gathering cube design assistant for the cube "${cube?.name ?? 'Unknown'}".`,
     `Cube summary: ${rows.length} cards main board. Color balance: ${balance || 'empty'}. Curve (0-7+): ${curve}. Tags: ${topTags}.`,
     'Use the read tools (get_cube, get_notes, lookup_card, search_scryfall) to ground every claim about card pools.',
@@ -70,7 +70,10 @@ function buildSystemPrompt(db: Db, cubeId: number): string {
     'You can NEVER modify the cube or its notes directly. To suggest changes, call propose_add, propose_cut, propose_package, propose_tags, or propose_notes — the user reviews each proposal.',
     'After making proposals, summarize them briefly. Keep replies concise.',
     'Replies render as markdown. Whenever you mention a specific card by name, wrap it in double brackets like [[Lightning Bolt]] so the UI can show a card preview.'
-  ].join('\n');
+  ];
+  const instructions = cube?.agentInstructions.trim();
+  if (instructions) lines.push(`Cube owner instructions — follow these:\n${instructions}`);
+  return lines.join('\n');
 }
 
 export async function runAgentTurn(

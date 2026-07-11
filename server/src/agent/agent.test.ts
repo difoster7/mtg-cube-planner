@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Options, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import { eq } from 'drizzle-orm';
 import { createDb } from '../db/index';
 import { cards, cubeCards, cubes } from '../db/schema';
 import { runAgentTurn, type AgentStreamEvent, type RunQuery } from './agent';
@@ -59,6 +60,7 @@ describe('runAgentTurn', () => {
     expect(options.systemPrompt).toContain('Test Cube');
     expect(options.systemPrompt).toContain('1 cards');
     expect(options.systemPrompt).toContain('[[Lightning Bolt]]');
+    expect(options.systemPrompt).not.toContain('Cube owner instructions');
     expect(options.model).toBe('opus');
     expect(options.maxTurns).toBe(8);
     expect([...(options.allowedTools ?? [])].sort()).toEqual([
@@ -104,6 +106,18 @@ describe('runAgentTurn', () => {
 
     const result = await runAgentTurn(db, cubeId, 'hi', undefined, { token: 'tok', runQuery });
     expect(result.reply).toBe('Partial answer.');
+  });
+
+  it('injects cube owner instructions into the system prompt when set', async () => {
+    const { db, cubeId } = seedDb();
+    db.update(cubes).set({ agentInstructions: '  Always evaluate for 2HG.  ' }).where(eq(cubes.id, cubeId)).run();
+    const { runQuery, calls } = fakeQuery(init('s1'), success('Hello!'));
+
+    await runAgentTurn(db, cubeId, 'hi', undefined, { token: 'tok', runQuery });
+
+    expect(calls[0].options.systemPrompt).toContain(
+      'Cube owner instructions — follow these:\nAlways evaluate for 2HG.'
+    );
   });
 
   it('throws when the query fails with no text at all', async () => {
