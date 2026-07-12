@@ -28,6 +28,19 @@ export async function fetchCardByName(name: string): Promise<CardRow | null> {
   return mapScryfallCard(await res.json());
 }
 
+export interface CardRuling {
+  publishedAt: string;
+  comment: string;
+}
+
+export async function fetchRulings(scryfallId: string): Promise<CardRuling[]> {
+  const res = await throttledFetch(`${BASE}/cards/${encodeURIComponent(scryfallId)}/rulings`);
+  if (res.status === 404) return [];
+  if (!res.ok) throw new Error(`Scryfall rulings lookup failed: ${res.status}`);
+  const body = (await res.json()) as { data: { published_at: string; comment: string }[] };
+  return body.data.map((r) => ({ publishedAt: r.published_at, comment: r.comment }));
+}
+
 export interface ScryfallSearchResult {
   name: string;
   manaCost: string;

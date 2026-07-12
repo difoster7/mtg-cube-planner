@@ -75,7 +75,7 @@ export function CubePage() {
   const selected = cards?.find((r) => r.id === selectedId) ?? null;
 
   return (
-    <div className={selected ? 'pl-96' : ''}>
+    <div>
       <div className="mb-4 flex items-baseline justify-between">
         <h1 className="text-2xl font-bold tracking-tight">{cube?.name ?? '...'}</h1>
         <div className="flex items-baseline gap-2">

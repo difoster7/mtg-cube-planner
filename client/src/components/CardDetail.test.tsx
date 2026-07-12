@@ -68,6 +68,21 @@ describe('CardDetail', () => {
     expect(JSON.parse(call?.[1]?.body as string)).toEqual({ board: 'maybe' });
   });
 
+  it('shows rulings fetched from the server', async () => {
+    const rulings = [
+      { publishedAt: '2024-01-12', comment: 'Convoke is not an alternative cost.' }
+    ];
+    const fetchMock = vi.fn((url: string) =>
+      Promise.resolve(
+        jsonResponse(url === '/api/scryfall/rulings/abc' ? rulings : [])
+      )
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderDetail();
+    expect(await screen.findByText('Convoke is not an alternative cost.')).toBeInTheDocument();
+    expect(screen.getByText('2024-01-12')).toBeInTheDocument();
+  });
+
   it('shows a remove button that calls onRemove', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
     vi.stubGlobal('fetch', fetchMock);

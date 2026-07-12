@@ -28,3 +28,19 @@ describe('scryfall card lookup', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('scryfall rulings', () => {
+  it('returns rulings for a card', async () => {
+    const rulings = [{ publishedAt: '2024-01-12', comment: 'Convoke is not an alternative cost.' }];
+    const fetchRulings = vi.fn().mockResolvedValue(rulings);
+    const app = createApp(createDb(':memory:'), {
+      fetchCard: vi.fn(),
+      autocomplete: vi.fn(),
+      fetchRulings
+    });
+    const res = await app.request('/api/scryfall/rulings/abc-123');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual(rulings);
+    expect(fetchRulings).toHaveBeenCalledWith('abc-123');
+  });
+});

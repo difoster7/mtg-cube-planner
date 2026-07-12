@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Board, CubeCard } from '@cube/shared';
-import { addCardTag, listTags, removeCardTag, updateCubeCard } from '../api';
+import { addCardTag, getCardRulings, listTags, removeCardTag, updateCubeCard } from '../api';
 import { agentBus } from '../agentBus';
 import { TagChip } from './TagChip';
 
@@ -14,6 +14,11 @@ export function CardDetail({ row, onClose, onRemove }: { row: CubeCard; onClose:
   const { data: cubeTags } = useQuery({
     queryKey: ['tags', cubeId],
     queryFn: () => listTags(cubeId)
+  });
+  const { data: rulings } = useQuery({
+    queryKey: ['rulings', row.card.scryfallId],
+    queryFn: () => getCardRulings(row.card.scryfallId),
+    staleTime: Infinity
   });
 
   const invalidate = () => {
@@ -123,6 +128,22 @@ export function CardDetail({ row, onClose, onRemove }: { row: CubeCard; onClose:
           </datalist>
         </form>
       </div>
+
+      {!!rulings?.length && (
+        <div className="mt-4">
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Rulings
+          </h3>
+          <ul className="space-y-2">
+            {rulings.map((r, i) => (
+              <li key={i} className="text-sm">
+                {r.comment}
+                <span className="ml-1 text-xs italic text-ink-muted">{r.publishedAt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="mt-4">
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">Notes</h3>
