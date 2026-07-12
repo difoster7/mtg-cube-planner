@@ -118,12 +118,12 @@ export function CardDetail({ row, onClose, onRemove }: { row: CubeCard; onClose:
             value={tagInput}
             onChange={(e) => {
               const value = e.target.value;
-              // Picking a datalist option fires 'insertReplacementText' but never
-              // submits the form, so apply the tag right away.
-              if (
-                (e.nativeEvent as InputEvent).inputType === 'insertReplacementText' &&
-                value.trim()
-              ) {
+              // Picking a datalist option never submits the form, so apply the tag
+              // right away. Chrome fires a plain Event with no inputType on a pick
+              // (typing always carries one, e.g. 'insertText'); Firefox reports
+              // 'insertReplacementText'.
+              const inputType = (e.nativeEvent as InputEvent).inputType;
+              if ((!inputType || inputType === 'insertReplacementText') && value.trim()) {
                 addTag.mutate(value.trim());
                 setTagInput('');
               } else {

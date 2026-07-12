@@ -62,10 +62,12 @@ describe('CardDetail', () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
     vi.stubGlobal('fetch', fetchMock);
     renderDetail();
-    fireEvent.input(screen.getByPlaceholderText(/add tag/i), {
-      target: { value: 'storm' },
-      inputType: 'insertReplacementText'
-    });
+    // Real Chrome fires a plain Event without inputType on a datalist pick
+    // (typing fires InputEvents with inputType 'insertText').
+    const input = screen.getByPlaceholderText<HTMLInputElement>(/add tag/i);
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    setValue.call(input, 'storm');
+    fireEvent(input, new Event('input', { bubbles: true }));
     await waitFor(() => {
       const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
       expect(call?.[0]).toBe('/api/cubes/2/cards/1/tags');
