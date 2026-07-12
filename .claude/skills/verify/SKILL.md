@@ -27,6 +27,6 @@ Vite proxies `/api` → `http://localhost:3000`.
 
 ## Gotchas
 
-- **Native `<datalist>` popups cannot be driven** by the extension (CDP keys/clicks don't reach browser-process UI), and while the popup is open `Page.captureScreenshot` times out ("renderer frozen"). Press Escape won't always recover screenshots, but `javascript_tool` keeps working — verify via DOM queries instead. To simulate a datalist pick, dispatch `new InputEvent('input', { bubbles: true, inputType: 'insertReplacementText' })` after setting the value via the native value setter.
+- **Native `<datalist>` popups cannot be driven** by the extension (CDP keys/clicks don't reach browser-process UI), and while the popup is open `Page.captureScreenshot` times out ("renderer frozen"). Press Escape won't always recover screenshots, but `javascript_tool` keeps working — verify via DOM queries instead. To simulate a datalist pick, set the value via the native value setter and dispatch `new Event('input', { bubbles: true })` — recorded real-Chrome picks fire a plain Event with **no inputType** (typing fires InputEvents with `inputType: 'insertText'`).
 - **The extension's network log misreports 204 No Content responses as 503.** The app actually receives 204 — confirm with a page-context `fetch(...)` via javascript_tool before treating it as a failure.
 - Dev DB is the real user's data — clean up any cards/tags you add during verification.
