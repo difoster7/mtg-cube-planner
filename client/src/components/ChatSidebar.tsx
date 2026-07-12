@@ -164,6 +164,19 @@ export function ChatSidebar({
     send.mutate(content);
   };
 
+  const removeCard = (index: number, name: string) =>
+    setItems((list) =>
+      list.map((it, i) => {
+        if (i !== index || it.type !== 'proposal' || it.proposal.kind === 'notes') return it;
+        const p = it.proposal;
+        const proposal =
+          p.kind === 'tag'
+            ? { ...p, cards: p.cards.filter((n) => n !== name) }
+            : { ...p, cards: p.cards.filter((c) => c.name !== name) };
+        return { ...it, proposal };
+      })
+    );
+
   const resolve = async (index: number, accept: boolean) => {
     const item = items[index];
     if (!item || item.type !== 'proposal' || item.status !== 'pending') return;
@@ -265,6 +278,16 @@ export function ChatSidebar({
                             {cardRef.reason && (
                               <span className="text-ink-muted"> — {cardRef.reason}</span>
                             )}
+                            {item.status === 'pending' && (
+                              <button
+                                type="button"
+                                aria-label={`Remove ${cardRef.name}`}
+                                onClick={() => removeCard(i, cardRef.name)}
+                                className="ml-1.5 px-1 text-xs text-ink-muted transition-colors duration-150 hover:text-red-400"
+                              >
+                                ✕
+                              </button>
+                            )}
                           </li>
                         ))}
                       </ul>
@@ -292,7 +315,11 @@ export function ChatSidebar({
                         <button
                           type="button"
                           onClick={() => resolve(i, true)}
-                          className="rounded-lg bg-emerald-500 px-3 py-0.5 font-medium text-emerald-950 transition-colors duration-150 hover:bg-emerald-400"
+                          disabled={
+                            item.proposal.kind !== 'notes' &&
+                            proposalCardNames(item.proposal).length === 0
+                          }
+                          className="rounded-lg bg-emerald-500 px-3 py-0.5 font-medium text-emerald-950 transition-colors duration-150 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           Accept
                         </button>

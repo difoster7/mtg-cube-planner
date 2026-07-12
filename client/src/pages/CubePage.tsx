@@ -23,12 +23,17 @@ import { Button } from '../components/ui/Button';
 import { Select } from '../components/ui/Select';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
 import { download } from '../download';
-import { useViewSettings } from '../hooks/useViewSettings';
+import { useViewSettings, type BoardScope } from '../hooks/useViewSettings';
 
 const VIEWS: { id: ViewMode; label: string }[] = [
   { id: 'table', label: 'Table' },
   { id: 'grid', label: 'Grid' },
   { id: 'columns', label: 'Columns' }
+];
+const BOARDS: { id: BoardScope; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'main', label: 'Main' },
+  { id: 'maybe', label: 'Maybe' }
 ];
 const SORTS: SortKey[] = ['name', 'mv', 'color', 'type', 'rarity', 'set'];
 const GROUPS: GroupDimension[] = ['none', 'color', 'type', 'mv', 'tag', 'rarity', 'set'];
@@ -60,13 +65,21 @@ export function CubePage() {
     }
   });
 
+  const scoped = useMemo(
+    () =>
+      settings.board === 'all'
+        ? cards ?? []
+        : (cards ?? []).filter((r) => r.board === settings.board),
+    [cards, settings.board]
+  );
+
   const filtered = useMemo(() => {
     const clauses = parseFilter(filterText);
-    if (!clauses.length) return cards ?? [];
-    return (cards ?? []).filter((r) =>
+    if (!clauses.length) return scoped;
+    return scoped.filter((r) =>
       matchesFilter(r.card, r.tags.map((t) => t.name), clauses)
     );
-  }, [cards, filterText]);
+  }, [scoped, filterText]);
 
   const groups = useMemo(
     () => groupCards(sortCards(filtered, settings.sort), settings.group),
@@ -81,8 +94,8 @@ export function CubePage() {
         <div className="flex items-baseline gap-2">
           <span className="text-sm text-ink-muted">
             {filterText.trim()
-              ? `${filtered.length} / ${cards?.length ?? 0} cards`
-              : `${cards?.length ?? 0} cards`}
+              ? `${filtered.length} / ${scoped.length} cards`
+              : `${scoped.length} cards`}
           </span>
           <Button
             variant="ghost"
@@ -112,6 +125,14 @@ export function CubePage() {
           value={settings.view}
           onChange={(view) => update({ view })}
         />
+        <span className="flex items-center gap-1.5 text-ink-muted">
+          Board
+          <SegmentedControl
+            options={BOARDS}
+            value={settings.board}
+            onChange={(board) => update({ board })}
+          />
+        </span>
         <label className="flex items-center gap-1.5 text-ink-muted">
           Sort
           <Select

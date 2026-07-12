@@ -341,6 +341,71 @@ describe('ChatSidebar', () => {
     expect(screen.queryByDisplayValue('Storm')).not.toBeInTheDocument();
   });
 
+  it('removes individual cards from a proposal before accepting', async () => {
+    const acceptSpy = vi.fn().mockResolvedValue(undefined);
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        return sseResponse([
+          {
+            event: 'done',
+            data: {
+              reply: 'ok',
+              proposals: [
+                { kind: 'add', cards: [{ name: 'Lightning Bolt' }, { name: 'Shock' }] }
+              ],
+              sessionId: 's1'
+            }
+          }
+        ]);
+      }
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar(acceptSpy);
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.type(input, 'hi{Enter}');
+
+    await screen.findByText(/add · 2 cards/i);
+    await userEvent.click(screen.getByRole('button', { name: /remove shock/i }));
+    expect(screen.queryByText('Shock')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /accept/i }));
+    await waitFor(() =>
+      expect(acceptSpy).toHaveBeenCalledWith({ kind: 'add', cards: [{ name: 'Lightning Bolt' }] })
+    );
+  });
+
+  it('disables accept when every card is removed from a proposal', async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/settings/agent') return jsonResponse({ hasToken: true });
+      if (url === '/api/cubes/1/agent' && init?.method === 'POST') {
+        return sseResponse([
+          {
+            event: 'done',
+            data: {
+              reply: 'ok',
+              proposals: [{ kind: 'tag', tags: ['ramp'], cards: ['Rampant Growth'] }],
+              sessionId: 's1'
+            }
+          }
+        ]);
+      }
+      return jsonResponse({ error: `unexpected ${url}` });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+
+    await userEvent.click(screen.getByRole('button', { name: /agent/i }));
+    const input = await screen.findByPlaceholderText(/ask the agent/i);
+    await userEvent.type(input, 'hi{Enter}');
+
+    await screen.findByText(/tag \[ramp\]/i);
+    await userEvent.click(screen.getByRole('button', { name: /remove rampant growth/i }));
+    expect(screen.getByRole('button', { name: /accept/i })).toBeDisabled();
+  });
+
   it('scrolls to the bottom when reopened', async () => {
     const scrollSpy = vi.fn();
     Element.prototype.scrollIntoView = scrollSpy;

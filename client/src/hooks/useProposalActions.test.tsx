@@ -39,6 +39,8 @@ describe('useProposalActions', () => {
 
     const importCall = fetchMock.mock.calls.find(([u]) => u === '/api/cubes/1/import');
     expect(importCall).toBeTruthy();
-    expect(JSON.parse(importCall![1]!.body as string).tags).toEqual(tags);
+    const body = JSON.parse(importCall![1]!.body as string);
+    expect(body.tags).toEqual(tags);
+    expect(body.entries[0].maybeboard).toBe(false);
   });
 });

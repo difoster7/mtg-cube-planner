@@ -150,7 +150,7 @@ export function createCubeMcpServer(handlers: ToolHandlers) {
       ),
       tool(
         'propose_package',
-        'Propose a themed package of cards. Accepted packages land on the maybeboard tagged with the theme.',
+        'Propose a themed package of cards. Accepted packages are added to the mainboard tagged with the theme.',
         { theme: z.string(), cards: cardListShape },
         async (args) => asText(await handlers.propose_package(args))
       ),

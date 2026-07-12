@@ -1,13 +1,16 @@
 import { useState } from 'react';
 import type { GroupDimension, SortKey, ViewMode } from '@cube/shared';
 
+export type BoardScope = 'all' | 'main' | 'maybe';
+
 export interface ViewSettings {
   view: ViewMode;
   sort: SortKey;
   group: GroupDimension;
+  board: BoardScope;
 }
 
-const DEFAULTS: ViewSettings = { view: 'table', sort: 'name', group: 'none' };
+const DEFAULTS: ViewSettings = { view: 'table', sort: 'name', group: 'none', board: 'all' };
 
 export function useViewSettings(cubeId: number) {
   const key = `cube-view-${cubeId}`;

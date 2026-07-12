@@ -28,7 +28,7 @@ export function useProposalActions(cubeId: number, cards: CubeCard[] | undefined
         .map((n) => ({
           scryfallId: resolved[n].scryfallId,
           count: 1,
-          maybeboard: proposal.kind === 'package',
+          maybeboard: false,
           tags: [] as string[]
         }));
       if (entries.length) {
