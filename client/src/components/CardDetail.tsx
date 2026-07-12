@@ -116,7 +116,20 @@ export function CardDetail({ row, onClose, onRemove }: { row: CubeCard; onClose:
         >
           <input
             value={tagInput}
-            onChange={(e) => setTagInput(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              // Picking a datalist option fires 'insertReplacementText' but never
+              // submits the form, so apply the tag right away.
+              if (
+                (e.nativeEvent as InputEvent).inputType === 'insertReplacementText' &&
+                value.trim()
+              ) {
+                addTag.mutate(value.trim());
+                setTagInput('');
+              } else {
+                setTagInput(value);
+              }
+            }}
             list="tag-options"
             placeholder="Add tag"
             className="w-full rounded-lg border border-edge bg-base px-2 py-1 text-sm text-ink placeholder:text-ink-muted/60 focus:border-accent focus:outline-none"

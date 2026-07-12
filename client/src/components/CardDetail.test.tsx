@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CubeCard } from '@cube/shared';
@@ -36,11 +36,11 @@ function jsonResponse(body: unknown) {
   });
 }
 
-function renderDetail(onRemove?: () => void) {
+function renderDetail(onRemove?: () => void, rowOverride: CubeCard = row) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <CardDetail row={row} onClose={() => {}} onRemove={onRemove} />
+      <CardDetail row={rowOverride} onClose={() => {}} onRemove={onRemove} />
     </QueryClientProvider>
   );
 }
@@ -56,6 +56,31 @@ describe('CardDetail', () => {
     const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(call?.[0]).toBe('/api/cubes/2/cards/1/tags');
     expect(JSON.parse(call?.[1]?.body as string)).toEqual({ name: 'storm' });
+  });
+
+  it('applies a tag immediately when chosen from the datalist', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    renderDetail();
+    fireEvent.input(screen.getByPlaceholderText(/add tag/i), {
+      target: { value: 'storm' },
+      inputType: 'insertReplacementText'
+    });
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
+      expect(call?.[0]).toBe('/api/cubes/2/cards/1/tags');
+      expect(JSON.parse(call?.[1]?.body as string)).toEqual({ name: 'storm' });
+    });
+  });
+
+  it('removes a tag via its chip', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse([]));
+    vi.stubGlobal('fetch', fetchMock);
+    const tagged = { ...row, tags: [{ id: 5, cubeId: 2, name: 'storm', color: '#cc0000' }] };
+    renderDetail(undefined, tagged);
+    await userEvent.click(screen.getByTitle('Remove storm'));
+    const call = fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE');
+    expect(call?.[0]).toBe('/api/cubes/2/cards/1/tags/5');
   });
 
   it('moves the card to the maybeboard', async () => {
